@@ -7,6 +7,21 @@ import org.junit.Test
 class AgingEngineTest {
 
     @Test
+    fun flowersWitherAfterSixHours() {
+        val now = 200_000_000L
+        val fiveHoursAgo = now - 5L * 3_600_000L
+        val sixHoursAgo = now - 6L * 3_600_000L
+
+        val fresh = AgingEngine.calculateAging(fiveHoursAgo, fiveHoursAgo, now)
+        assertFalse(fresh.needsCleaning)
+        assertEquals(0f, fresh.flowerWitherFactor, 0.001f)
+
+        val withered = AgingEngine.calculateAging(sixHoursAgo, sixHoursAgo, now)
+        assertTrue(withered.needsCleaning)
+        assertTrue(withered.flowerWitherFactor >= 0.5f)
+    }
+
+    @Test
     fun cleaningRemovesWitheredFlowersAndClearsGate() {
         val now = 200_000_000L
         val state = AgingEngine.calculateAging(now - 48L * 3600000, now, now)

@@ -13,6 +13,30 @@ enum class WorshipStep(val hi: String, val en: String) {
 
 data class FlowerOffering(val flowerIndex: Int, val deity: Int, val position: TemplePoint, val rotation: Float = kotlin.random.Random.nextFloat()*360f)
 
+object OfferedFlowerStorage {
+    const val PREFS_KEY = "last_offered_flowers"
+
+    fun encode(offerings: List<FlowerOffering>): String =
+        offerings.joinToString(";") { o ->
+            "${o.flowerIndex},${o.deity},${o.position.x},${o.position.y},${o.rotation}"
+        }
+
+    fun decode(raw: String?, deityCount: Int): List<FlowerOffering> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return raw.split(";").mapNotNull { entry ->
+            val parts = entry.split(",")
+            if (parts.size != 5) return@mapNotNull null
+            val flowerIndex = parts[0].toIntOrNull() ?: return@mapNotNull null
+            val deity = parts[1].toIntOrNull() ?: return@mapNotNull null
+            val x = parts[2].toFloatOrNull() ?: return@mapNotNull null
+            val y = parts[3].toFloatOrNull() ?: return@mapNotNull null
+            val rotation = parts[4].toFloatOrNull() ?: return@mapNotNull null
+            if (deity !in 0 until deityCount) return@mapNotNull null
+            FlowerOffering(flowerIndex, deity, TemplePoint(x, y), rotation)
+        }
+    }
+}
+
 data class WorshipSession(
     val step: WorshipStep = WorshipStep.LIGHT,
     val deityCount: Int = 2,

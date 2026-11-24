@@ -93,15 +93,42 @@ fun ShrineAgingOverlay(viewport:TempleViewport,dust:Float,webs:Float,space:Shrin
         }
         cleaned.lastOrNull()?.let {p ->
             val c=at(p.x,p.y)
-            drawCircle(Color(0xFFFFE1A2).copy(alpha=.12f),u*.043f,c)
+            // Soft luminous cloth/shimmer halo at the active cleaning point
+            drawCircle(
+                Brush.radialGradient(
+                    listOf(
+                        Color(0xFFFFF5D6).copy(alpha=.36f),
+                        Color(0xFFFFDF96).copy(alpha=.16f),
+                        Color.Transparent
+                    ),
+                    c,
+                    u*.075f
+                ),
+                u*.075f,
+                c
+            )
+            // Subtle trailing wipe sheen across the last few points
+            val trail=cleaned.takeLast(6)
+            trail.forEachIndexed { idx, tp ->
+                val tc=at(tp.x,tp.y)
+                val frac=(idx+1f)/trail.size
+                drawCircle(Color(0xFFFFE4A8).copy(alpha=.10f*frac),u*(.025f+.025f*frac),tc)
+            }
+            // Delicate golden purification sparkles
+            repeat(5) { s ->
+                val angle=s*PI.toFloat()*2f/5f+cleaned.size*.45f
+                val dist=u*(.022f+(s%3)*.014f)
+                val sp=c+Offset(cos(angle)*dist,sin(angle)*dist)
+                drawCircle(Color(0xFFFFF8E1).copy(alpha=.55f),u*.0028f,sp)
+            }
         }
     }
 }
 
 /** Only flowers already placed at the deities' feet can wither. */
 @Composable
-fun OfferedFlowerAgingOverlay(viewport: TempleViewport, wilt: Float, offerings: List<FlowerOffering>) {
-    if(wilt<=0f || offerings.isEmpty()) return
+fun OfferedFlowerAgingOverlay(viewport: TempleViewport, wilt: Float, offerings: List<FlowerOffering>, alphaScale: Float = 1f) {
+    if(wilt<=0f || offerings.isEmpty() || alphaScale<=0.01f) return
     Canvas(Modifier.fillMaxSize()) {
         fun at(x:Float,y:Float)=viewport.pixel(TemplePoint(x,y)).let {Offset(it.x,it.y)}
         // Brown curled petals sit directly on each flower, rather than tinting the whole plate.
@@ -114,10 +141,10 @@ fun OfferedFlowerAgingOverlay(viewport: TempleViewport, wilt: Float, offerings: 
                 val angle=petal*PI.toFloat()*2/7+i
                 val radius=unit*.016f
                 val point=center+Offset(cos(angle)*radius,sin(angle)*radius*.45f)
-                drawOval(Color(if(petal%2==0) 0xFF73502F else 0xFF9A783E).copy(alpha=wilt*.8f),point,Size(unit*.015f,unit*(.005f+.004f*(1-wilt))))
+                drawOval(Color(if(petal%2==0) 0xFF73502F else 0xFF9A783E).copy(alpha=wilt*.8f*alphaScale),point,Size(unit*.015f,unit*(.005f+.004f*(1-wilt))))
             }
             if(wilt>.45f) repeat(3) { n ->
-                drawOval(Color(0xFF785330).copy(alpha=(wilt-.45f)*.8f),center+Offset((n-1)*unit*.025f,unit*(.026f+(i%3)*.004f)),Size(unit*.012f,unit*.004f))
+                drawOval(Color(0xFF785330).copy(alpha=(wilt-.45f)*.8f*alphaScale),center+Offset((n-1)*unit*.025f,unit*(.026f+(i%3)*.004f)),Size(unit*.012f,unit*.004f))
             }
         }
     }

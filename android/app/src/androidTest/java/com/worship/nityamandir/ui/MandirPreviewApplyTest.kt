@@ -369,4 +369,47 @@ class MandirPreviewApplyTest {
         assertEquals("divya_darshan", saved.getString("shrine"))
         assertEquals("shiva", saved.getString("idols"))
     }
+
+    @Test fun dailyAartiKeepsMainDiyaLitAllDayAndMenuHighlightClearsOnOpen() {
+        val todayIso = com.worship.nityamandir.engine.DailyDiyaState.isoDate(System.currentTimeMillis())
+        scenario!!.close()
+        context.getSharedPreferences("worship", Context.MODE_PRIVATE).edit().clear()
+            .putBoolean("hindi", false)
+            .putBoolean("auto_daily_temple_enabled", false)
+            .putString(com.worship.nityamandir.engine.DailyDiyaState.KEY_LAST_AARTI_DATE, todayIso)
+            .putString(com.worship.nityamandir.engine.DailyDiyaState.KEY_LAST_COIN_ANIM_DATE, todayIso)
+            .putString(com.worship.nityamandir.engine.DailyDiyaState.KEY_MENU_HIGHLIGHT_DATE, todayIso)
+            .commit()
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+
+        openTemple()
+        // Zero text nodes on sanctum even while the menu button is highlighted and main diya is lit.
+        assertNoOverlayText()
+        compose.onNodeWithTag("altar-item-lamp")
+            .assertIsDisplayed()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "प्रज्वलित · Lit"))
+        compose.onNodeWithTag("sacred-menu-button")
+            .assertIsDisplayed()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "New punya coin collected"))
+
+        // Opening the highlighted hamburger menu clears the pending highlight state.
+        compose.onNodeWithContentDescription("Temple options").performClick()
+        compose.onNodeWithText("My profile").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Close navigation drawer").performClick()
+        compose.onNodeWithTag("sacred-menu-button")
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription))
+
+        // Passing a day extinguishes yesterday's main diya until today's aarti is performed.
+        compose.onNodeWithContentDescription("Temple options").performClick()
+        compose.onNodeWithText("Pass a day (test)").performScrollTo().performClick()
+        compose.waitUntil(10_000) {
+            runCatching { compose.onNodeWithTag("cleaning-prompt-pill").assertIsDisplayed() }.isSuccess
+        }
+        compose.onNodeWithText("Tap to clean temple").performClick()
+        compose.waitUntil(10_000) {
+            runCatching { compose.onNodeWithTag("cleaning-prompt-pill").assertDoesNotExist() }.isSuccess
+        }
+        compose.onNodeWithTag("altar-item-lamp")
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription))
+    }
 }

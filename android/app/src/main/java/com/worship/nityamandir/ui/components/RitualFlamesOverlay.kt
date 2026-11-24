@@ -27,13 +27,14 @@ fun RitualFlamesOverlay(
     oilWicks: List<TemplePoint> = emptyList(),
     aartiWicks: List<TemplePoint> = emptyList(),
     incenseEmbers: List<TemplePoint> = emptyList(),
+    incenseLit: Boolean = oilLit,
     aartiRunning: Boolean = false,
     aartiDepthScale: Float = 1f,
     aartiBendX: Float = 0f,
     karpuraMode: Boolean = false,
     showIdleAartiFlame: Boolean = true
 ) {
-    if(!oilLit && !aartiLit) return
+    if(!oilLit && !aartiLit && !incenseLit) return
     var seconds by remember { mutableFloatStateOf(0f) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle) {
@@ -218,6 +219,8 @@ fun RitualFlamesOverlay(
                 val singleWick = oilWicks.firstOrNull() ?: oilWick ?: TemplePoint(oilPoint.x, oilPoint.y - (if(brass) .125f else .11f))
                 flame(singleWick, 0f, scale = 1.08f)
             }
+        }
+        if(incenseLit) {
             incenseEmbers.forEachIndexed { index, emberPoint ->
                 val isCone = incenseEmbers.size == 1 || (incenseEmbers.size > 1 && index == incenseEmbers.lastIndex && incenseEmbers.size != 5)
                 incenseSmoke(emberPoint, index, isCone = isCone)

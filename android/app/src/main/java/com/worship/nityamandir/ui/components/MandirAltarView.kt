@@ -33,6 +33,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -185,9 +186,14 @@ fun MandirAltarView(
     cleanedAreas: List<TemplePoint> = emptyList(),
     showModels: Boolean = true,
     activeOccasion: TempleOccasion? = null,
-    interactionsEnabled: Boolean = true
+    interactionsEnabled: Boolean = true,
+    mainDiyaAlwaysLit: Boolean = false,
+    showPlateOfferings: Boolean = true,
+    plateOfferingsReveal: Float = 1f,
+    cleaningProgress: Float = 0f
 ) {
     val context = LocalContext.current
+    val mainDiyaLit = session.lit || mainDiyaAlwaysLit
     val catalog = remember { ShrineCatalog(context) }
     val single = selection.deityCount == 1
     val idolPlacement = remember(selection) { IdolPlacement(selection) }
@@ -519,7 +525,7 @@ fun MandirAltarView(
         }
 
         // 3D Volumetric Garbhagriha Aura & Sacred Light Rays behind Deity Idols during Aarti / Lit Sanctum
-        if (showModels && (aartiRunning || session.lit || session.aartiLit)) {
+        if (showModels && (aartiRunning || mainDiyaLit || session.aartiLit)) {
             Canvas(Modifier.fillMaxSize()) {
                 val u = viewport.imageWidth
                 val depthBoost = if (aartiRunning) (0.75f + 0.35f * (1f - aartiZDepth * 0.5f)) else 0.42f
@@ -749,23 +755,37 @@ fun MandirAltarView(
                     session.offeredFlowers.filter { it.deity == deity }.takeLast(TempleSceneLayout.OFFERED_FLOWER_SLOTS)
                 }
             }
-            visibleOfferings.forEach { offering ->
+            val flowerSweepFade = (1f - cleaningProgress * 1.25f).coerceIn(0f, 1f)
+            visibleOfferings.forEachIndexed { idx, offering ->
                 val bmp = flowerBitmapForSlot(offering.flowerIndex, onPlate = false)
                 val baseSize = TempleSceneLayout.offeredFlowerSize(offering.flowerIndex) * .68f
                 val wiltScale = 1f - .20f * flowerWitherFactor
-                SpriteLayer(
-                    bitmap = bmp,
-                    center = offering.position,
-                    widthFraction = baseSize,
-                    viewport = viewport,
-                    density = density,
-                    fitLongestSide = true,
-                    rotationZ = offering.rotation * .25f,
-                    scale = wiltScale,
-                    colorFilter = wiltFilter
-                )
+                // Staggered gentle sweep-off as the temple is cleaned
+                val stagger = (idx % 6) * 0.08f
+                val itemSweep = ((cleaningProgress - stagger) / 0.55f).coerceIn(0f, 1f)
+                val itemAlpha = (1f - itemSweep).coerceIn(0f, 1f)
+                if (itemAlpha > 0.01f) {
+                    val sweptPos = if (itemSweep > 0f) {
+                        TemplePoint(
+                            offering.position.x + itemSweep * 0.04f,
+                            offering.position.y + itemSweep * 0.018f
+                        )
+                    } else offering.position
+                    SpriteLayer(
+                        bitmap = bmp,
+                        center = sweptPos,
+                        widthFraction = baseSize,
+                        viewport = viewport,
+                        density = density,
+                        fitLongestSide = true,
+                        rotationZ = offering.rotation * .25f + itemSweep * 28f,
+                        scale = wiltScale * (1f - 0.35f * itemSweep),
+                        alpha = itemAlpha,
+                        colorFilter = wiltFilter
+                    )
+                }
             }
-            OfferedFlowerAgingOverlay(viewport, flowerWitherFactor, session.offeredFlowers)
+            OfferedFlowerAgingOverlay(viewport, flowerWitherFactor, session.offeredFlowers, alphaScale = flowerSweepFade)
 
             // 2b. Sacred Copper Water Kalash / Lota resting on the altar floor when not pouring
             if (bathTarget == null) {
@@ -805,12 +825,13 @@ fun MandirAltarView(
                         )
                     }
                 }
+                val plateReveal = if (showPlateOfferings) plateOfferingsReveal.coerceIn(0f, 1f) else 0f
                 // Flower bed shadow on left of thali
-                plateShadow(TemplePoint(TempleSceneLayout.plate.x - .138f, TempleSceneLayout.plate.y + .022f), .18f, .15f, .85f)
+                plateShadow(TemplePoint(TempleSceneLayout.plate.x - .138f, TempleSceneLayout.plate.y + .022f), .18f, .15f, .85f * plateReveal)
                 // Shankh stand contact shadow on right of thali
                 plateShadow(TempleSceneLayout.conchVisual.copy(y = TempleSceneLayout.conchVisual.y + .046f), .128f, .048f, 1f - .4f * conchLift)
                 // Prasad bowl contact shadow at bottom-center of thali
-                plateShadow(TempleSceneLayout.prasadRest.copy(y = TempleSceneLayout.prasadRest.y + .024f), .142f, .058f, 1f - prasadLift)
+                plateShadow(TempleSceneLayout.prasadRest.copy(y = TempleSceneLayout.prasadRest.y + .024f), .142f, .058f, (1f - prasadLift) * plateReveal)
             }
 
             // 5. Ornate Brass Shankh Stand + Sacred Shankh on the right side of the Puja Thali
@@ -832,24 +853,32 @@ fun MandirAltarView(
             }
 
             // 6. Lush 2D Flower Cluster along the left & lower-left arc of the Puja Thali
-            repeat(TempleSceneLayout.FLOWER_COUNT) { i ->
-                val bmp = flowerBitmapForSlot(i, onPlate = true)
-                val point = TempleSceneLayout.plateFlower(i)
-                val isCrowningHibiscus = i == 9 && "original" in selection.flowerIds
-                val sizeFraction = if (isCrowningHibiscus) {
-                    .102f
-                } else {
-                    TempleSceneLayout.flowerSize(i) * .64f
+            if (showPlateOfferings && plateOfferingsReveal > 0.01f) {
+                repeat(TempleSceneLayout.FLOWER_COUNT) { i ->
+                    val itemReveal = ((plateOfferingsReveal - i * 0.025f) / 0.75f).coerceIn(0f, 1f)
+                    if (itemReveal > 0.01f) {
+                        val bmp = flowerBitmapForSlot(i, onPlate = true)
+                        val basePoint = TempleSceneLayout.plateFlower(i)
+                        val point = TemplePoint(basePoint.x, basePoint.y - (1f - itemReveal) * 0.018f)
+                        val isCrowningHibiscus = i == 9 && "original" in selection.flowerIds
+                        val sizeFraction = if (isCrowningHibiscus) {
+                            .102f
+                        } else {
+                            TempleSceneLayout.flowerSize(i) * .64f
+                        }
+                        SpriteLayer(
+                            bitmap = bmp,
+                            center = point,
+                            widthFraction = sizeFraction,
+                            viewport = viewport,
+                            density = density,
+                            fitLongestSide = !isCrowningHibiscus,
+                            rotationZ = plateFlowerAngles[i],
+                            scale = 0.78f + 0.22f * itemReveal,
+                            alpha = itemReveal
+                        )
+                    }
                 }
-                SpriteLayer(
-                    bitmap = bmp,
-                    center = point,
-                    widthFraction = sizeFraction,
-                    viewport = viewport,
-                    density = density,
-                    fitLongestSide = !isCrowningHibiscus,
-                    rotationZ = plateFlowerAngles[i]
-                )
             }
 
             // 7. Ornate 2D Brass Ghanti (Bell) on the upper-left of the Puja Thali
@@ -871,17 +900,33 @@ fun MandirAltarView(
 
             // 8. 2D Prasad Katori Bowl (at rest on bottom-center of Thali, or settled at altar after offering)
             if (!prasadRunning) {
-                val prasadPoint = if (session.prasadOffered) idolPlacement.prasadFloor else TempleSceneLayout.prasadRest
-                val prasadScale = if (session.prasadOffered) .72f else .88f
-                SpriteLayer(
-                    bitmap = prasadBitmap,
-                    center = prasadPoint,
-                    widthFraction = TempleSceneLayout.PRASAD_SIZE,
-                    viewport = viewport,
-                    density = density,
-                    fitLongestSide = true,
-                    scale = prasadScale
-                )
+                if (session.prasadOffered) {
+                    SpriteLayer(
+                        bitmap = prasadBitmap,
+                        center = idolPlacement.prasadFloor,
+                        widthFraction = TempleSceneLayout.PRASAD_SIZE,
+                        viewport = viewport,
+                        density = density,
+                        fitLongestSide = true,
+                        scale = .72f
+                    )
+                } else if (showPlateOfferings && plateOfferingsReveal > 0.01f) {
+                    val prasadReveal = plateOfferingsReveal.coerceIn(0f, 1f)
+                    val prasadPoint = TemplePoint(
+                        TempleSceneLayout.prasadRest.x,
+                        TempleSceneLayout.prasadRest.y - (1f - prasadReveal) * 0.018f
+                    )
+                    SpriteLayer(
+                        bitmap = prasadBitmap,
+                        center = prasadPoint,
+                        widthFraction = TempleSceneLayout.PRASAD_SIZE,
+                        viewport = viewport,
+                        density = density,
+                        fitLongestSide = true,
+                        scale = .88f * (0.80f + 0.20f * prasadReveal),
+                        alpha = prasadReveal
+                    )
+                }
             }
 
             // 9. 3D GLB Brass Aarti Lamp at rest outside the right of the Puja Thali, angled towards the idols
@@ -1197,7 +1242,7 @@ fun MandirAltarView(
 
         if (showModels) Box(Modifier.fillMaxSize().zIndex(10f)) {
             RitualFlamesOverlay(
-                oilLit = session.lit,
+                oilLit = mainDiyaLit,
                 aartiLit = session.aartiLit,
                 lamp = aartiPoint,
                 oilPoint = oilPoint,
@@ -1207,11 +1252,12 @@ fun MandirAltarView(
                 oilWicks = oilWicks,
                 aartiWicks = aartiWicks,
                 incenseEmbers = incenseEmbers,
+                incenseLit = session.lit,
                 aartiRunning = aartiRunning,
                 aartiDepthScale = aartiRenderScale,
                 aartiBendX = aartiFlameBendX,
                 karpuraMode = selection["aarti"] == "karpura",
-                showIdleAartiFlame = true
+                showIdleAartiFlame = session.lit
             )
         }
         WaterFlowOverlay(
@@ -1245,11 +1291,13 @@ fun MandirAltarView(
             label: String,
             enabled: Boolean,
             exposeContentDescription: Boolean = true,
+            stateText: String? = null,
             onClick: () -> Unit
         ): Modifier =
             testTag(tag).let { tagged ->
-                if (enabled) tagged.clickable(onClickLabel = label, onClick = onClick)
-                else tagged.semantics {
+                val withState = if (stateText != null) tagged.semantics { stateDescription = stateText } else tagged
+                if (enabled) withState.clickable(onClickLabel = label, onClick = onClick)
+                else withState.semantics {
                     if (exposeContentDescription) contentDescription = label
                     disabled()
                 }
@@ -1308,7 +1356,13 @@ fun MandirAltarView(
         Box(
             target(TemplePoint(oilPoint.x - .06f, oilPoint.y - standingLampHeight), .12f, standingLampHeight + .02f)
                 .zIndex(12f)
-                .ritualItemTarget("altar-item-lamp", "दीप जलाएँ · Light oil lamp", lampActive, onClick = onDiyaClick)
+                .ritualItemTarget(
+                    tag = "altar-item-lamp",
+                    label = "दीप जलाएँ · Light oil lamp",
+                    enabled = lampActive,
+                    stateText = if (mainDiyaLit) "प्रज्वलित · Lit" else null,
+                    onClick = onDiyaClick
+                )
         )
         Box(
             target(TemplePoint(TempleSceneLayout.bell.x - .065f, TempleSceneLayout.bell.y - .10f), .13f, .19f)

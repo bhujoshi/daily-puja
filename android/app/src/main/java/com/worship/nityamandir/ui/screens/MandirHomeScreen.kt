@@ -4,7 +4,12 @@ import android.content.Context
 import com.worship.nityamandir.BuildConfig
 import androidx.compose.animation.*
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -18,17 +23,26 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
@@ -140,7 +154,14 @@ fun MandirHomeScreen(modifier:Modifier=Modifier) {
         if(foreground) try { account.sync() } catch(_:Exception) { /* Retain pending completion for retry. */ }
     }
     var menu by remember {mutableStateOf(false)}
-    var session by remember {mutableStateOf(WorshipSession(deityCount=selection.deityCount))}
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    var session by remember {
+        val savedFlowers = OfferedFlowerStorage.decode(
+            prefs.getString(OfferedFlowerStorage.PREFS_KEY, null),
+            selection.deityCount
+        )
+        mutableStateOf(WorshipSession(deityCount = selection.deityCount, offeredFlowers = savedFlowers))
+    }
     var last by remember {mutableLongStateOf(prefs.getLong("last",System.currentTimeMillis()))}
     var clean by remember {mutableLongStateOf(prefs.getLong("clean",last))}
     var timeOffset by remember {mutableLongStateOf(if(BuildConfig.DEBUG) prefs.getLong("agingOffset",0L) else 0L)}
@@ -202,17 +223,39 @@ fun MandirHomeScreen(modifier:Modifier=Modifier) {
     val cleanedAreas=remember(selection) {mutableStateListOf<TemplePoint>()}
     val shrineSpace=remember(selection) {ShrineSpace.forId(selection["shrine"])}
     var cleaningSweep by remember {mutableStateOf(false)}
+    val plateOfferingsReveal=remember {Animatable(1f)}
+    var pendingPlateReveal by remember {mutableStateOf(false)}
     fun finishCleaning(method:String) {
         clean=System.currentTimeMillis()+timeOffset;now=clean
-        prefs.edit().putLong("clean",clean).apply()
+        prefs.edit()
+            .putLong("clean",clean)
+            .remove(OfferedFlowerStorage.PREFS_KEY)
+            .apply()
+        session=WorshipSession(deityCount=selection.deityCount)
         wipe=0f;cleanedAreas.clear();cleaningSweep=false
+        pendingPlateReveal=true
         analytics.logTempleCleaned(method)
+    }
+    LaunchedEffect(pendingPlateReveal) {
+        if(pendingPlateReveal) {
+            plateOfferingsReveal.snapTo(0f)
+            haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+            plateOfferingsReveal.animateTo(1f, tween(650, easing = FastOutSlowInEasing))
+            pendingPlateReveal=false
+        }
     }
     LaunchedEffect(cleaningSweep) {
         if(cleaningSweep) {
-            ShrineCleaning.samples(shrineSpace).forEach {point ->
+            haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+            // Realistic serpentine sweeping order across shrine rows and foreground
+            val allSamples=ShrineCleaning.samples(shrineSpace)
+            val rows=allSamples.take(64).chunked(8).flatMapIndexed { rowIdx, row ->
+                if(rowIdx%2==0) row else row.reversed()
+            }
+            val ordered=rows+allSamples.drop(64)
+            ordered.forEach {point ->
                 cleanedAreas.add(point);wipe=ShrineCleaning.coverage(shrineSpace,cleanedAreas)
-                delay(22)
+                delay(16)
             }
             finishCleaning("tap")
         }
@@ -235,12 +278,41 @@ fun MandirHomeScreen(modifier:Modifier=Modifier) {
         while(isActive) {now=System.currentTimeMillis()+timeOffset;delay(30000)}
     }
     val aging=AgingEngine.calculateAging(last,clean,now)
+    var lastAartiDate by remember {mutableStateOf(prefs.getString(DailyDiyaState.KEY_LAST_AARTI_DATE,null))}
+    var lastCoinAnimatedDate by remember {mutableStateOf(prefs.getString(DailyDiyaState.KEY_LAST_COIN_ANIM_DATE,null))}
+    var menuHighlightDate by remember {mutableStateOf(prefs.getString(DailyDiyaState.KEY_MENU_HIGHLIGHT_DATE,null))}
+    var coinCollectionRunId by remember {mutableIntStateOf(0)}
+    var coinCollectionActive by remember {mutableStateOf(false)}
+    var coinHasArrived by remember {mutableStateOf(false)}
+    var menuImpactPulse by remember {mutableFloatStateOf(0f)}
+    var profileCoinHighlight by remember {mutableStateOf(false)}
+    var rootTopLeft by remember {mutableStateOf(Offset.Zero)}
+    var rootSize by remember {mutableStateOf(IntSize.Zero)}
+    var menuButtonCenterInRoot by remember {mutableStateOf(Offset.Unspecified)}
+    val mainDiyaLitToday=DailyDiyaState.isMainDiyaLitForDay(lastAartiDate,currentLocalDate,aging.needsCleaning)
+    val menuHighlightPending=DailyDiyaState.isMenuHighlightPending(menuHighlightDate,currentLocalDate,aging.needsCleaning)
+    val menuHighlighted=menuHighlightPending && (!coinCollectionActive || coinHasArrived)
     val ritualBusy=bathTarget!=null || aartiRunning || bellRunning || conchRunning || prasadRunning
     val busy=ritualBusy || flowerFlights.isNotEmpty()
+    LaunchedEffect(aging.needsCleaning) {
+        if(aging.needsCleaning) {
+            coinCollectionActive=false
+            coinHasArrived=false
+            menuImpactPulse=0f
+        }
+    }
+    LaunchedEffect(menu) {
+        if(!menu) profileCoinHighlight=false
+    }
     LaunchedEffect(selection) {
         bathTarget=null;flowerFlights.clear();aartiRunning=false;bellRunning=false;conchRunning=false;prasadRunning=false
+        coinCollectionActive=false;menuImpactPulse=0f
         audio.stop()
-        session=WorshipSession(deityCount=selection.deityCount)
+        val savedFlowers = OfferedFlowerStorage.decode(
+            prefs.getString(OfferedFlowerStorage.PREFS_KEY, null),
+            selection.deityCount
+        )
+        session=WorshipSession(deityCount=selection.deityCount, offeredFlowers=savedFlowers)
         wipe=0f;cleaningSweep=false
     }
     fun tr(hi:String,en:String)=if(hindi) hi else en
@@ -326,6 +398,7 @@ fun MandirHomeScreen(modifier:Modifier=Modifier) {
                 flight.progress.animateTo(1f,tween(1350,easing=LinearEasing))
                 val offering=flight.offering
                 session=session.offerFlower(offering.flowerIndex,offering.deity,offering.position,offering.rotation)
+                prefs.edit().putString(OfferedFlowerStorage.PREFS_KEY, OfferedFlowerStorage.encode(session.offeredFlowers)).apply()
                 flowerFlights.remove(flight)
             }
         }
@@ -349,9 +422,26 @@ fun MandirHomeScreen(modifier:Modifier=Modifier) {
         try {
             audio.cue(com.worship.nityamandir.R.raw.bell,loop=true)
             aarti.snapTo(0f);aarti.animateTo(1f,tween(21000,easing=LinearEasing))
-            session=session.copy(aartiComplete=true,complete=true);aartiRunning=false
             last=System.currentTimeMillis()+timeOffset;clean=last;now=last
-            prefs.edit().putLong("last",last).putLong("clean",clean).apply()
+            val completedDate=DailyDiyaState.isoDate(now)
+            val shouldCollectCoin=DailyDiyaState.shouldTriggerCoinCollection(completedDate,lastCoinAnimatedDate)
+            lastAartiDate=completedDate
+            val editor=prefs.edit()
+                .putLong("last",last)
+                .putLong("clean",clean)
+                .putString(DailyDiyaState.KEY_LAST_AARTI_DATE,completedDate)
+            if(shouldCollectCoin) {
+                lastCoinAnimatedDate=completedDate
+                menuHighlightDate=completedDate
+                editor.putString(DailyDiyaState.KEY_LAST_COIN_ANIM_DATE,completedDate)
+                editor.putString(DailyDiyaState.KEY_MENU_HIGHLIGHT_DATE,completedDate)
+                coinHasArrived=false
+                menuImpactPulse=0f
+                coinCollectionRunId++
+                coinCollectionActive=true
+            }
+            editor.apply()
+            session=session.copy(aartiComplete=true,complete=true);aartiRunning=false
             bhajan.startAarti()
         } finally {audio.stopCue(com.worship.nityamandir.R.raw.bell)}
     }
@@ -415,10 +505,17 @@ fun MandirHomeScreen(modifier:Modifier=Modifier) {
         if(aging.needsCleaning && !cleaningSweep) {
             analytics.logTempleCleaningStarted("tap")
             cleaningSweep=true
-            session=WorshipSession(deityCount=selection.deityCount)
         }
     }
-    Box(modifier.fillMaxSize().background(com.worship.nityamandir.ui.theme.DarkSanctumBackground)) {
+    Box(
+        modifier
+            .fillMaxSize()
+            .background(com.worship.nityamandir.ui.theme.DarkSanctumBackground)
+            .onGloballyPositioned { coords ->
+                rootTopLeft = coords.positionInRoot()
+                rootSize = coords.size
+            }
+    ) {
         if (!mindfulnessScreen) Box(Modifier.fillMaxSize()) {
             if(!customizer) key(selection) { MandirAltarView(session,aging.dustLevel,aging.flowerWitherFactor*(1-wipe),
                 bathTarget,bath.value,flowerFlights.toList(),aartiRunning,aartiMotion,
@@ -429,7 +526,11 @@ fun MandirHomeScreen(modifier:Modifier=Modifier) {
                 onFlowerClick={offerFlower(it,"altar")},onConchClick={soundConch("altar")},onAartiClick={startAarti("altar")},onPrasadClick={offerPrasad("altar")},
                 onWaterClick={batheDeity(it,"altar")},onTilakClick={applyTilak(null,"altar")},selection=selection,
                 showModels=true,activeOccasion=activeOccasion,
-                interactionsEnabled=!aging.needsCleaning) }
+                interactionsEnabled=!aging.needsCleaning,
+                mainDiyaAlwaysLit=mainDiyaLitToday,
+                showPlateOfferings=!aging.needsCleaning,
+                plateOfferingsReveal=plateOfferingsReveal.value,
+                cleaningProgress=wipe) }
             if(aging.needsCleaning) Box(
                 Modifier
                     .matchParentSize()
@@ -445,52 +546,16 @@ fun MandirHomeScreen(modifier:Modifier=Modifier) {
                                 if(ShrineCleaning.contains(shrineSpace,point) && cleanedAreas.none {kotlin.math.hypot(it.x-point.x,it.y-point.y)<.018f}) {
                                     if(cleanedAreas.isEmpty()) analytics.logTempleCleaningStarted("swipe")
                                     cleanedAreas.add(point);wipe=ShrineCleaning.coverage(shrineSpace,cleanedAreas)
-                                    if(wipe>=.9f) {finishCleaning("swipe");session=WorshipSession(deityCount=selection.deityCount)}
+                                    if(wipe>=.9f) {finishCleaning("swipe")}
                                 }
                             }
                         }
                     }
             )
         }
-        if(aging.needsCleaning && !menu && !musicSheet && !devotionSheet && !customizer && !mindfulnessScreen) {
-            Box(Modifier.align(Alignment.BottomCenter)) {
-                RitualGlassPanel(
-                    Modifier
-                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
-                        .padding(horizontal=16.dp,vertical=12.dp)
-                        .fillMaxWidth()
-                        .testTag("cleaning-prompt-pill")
-                ) {
-                    Text(
-                        text=if(cleaningSweep) tr("मंदिर की सफ़ाई हो रही है …","Cleaning the mandir …")
-                            else tr("पूजा से पहले मंदिर साफ़ करें","Clean the mandir before puja"),
-                        fontSize=14.sp,
-                        fontWeight=FontWeight.Medium,
-                        color=RitualInk
-                    )
-                    Button(
-                        onClick={startTapCleaning()},
-                        enabled=!cleaningSweep,
-                        modifier=Modifier.fillMaxWidth().heightIn(min=52.dp),
-                        shape=RoundedCornerShape(17.dp),
-                        colors=ButtonDefaults.buttonColors(
-                            containerColor=RitualInk,
-                            contentColor=cream,
-                            disabledContainerColor=Color(0xCFE2D9CF),
-                            disabledContentColor=Color(0xFF81766C)
-                        )
-                    ) {
-                        Text(
-                            text=if(cleaningSweep) tr("साफ़ हो रहा है …","Cleaning …") else tr("छूकर मंदिर साफ़ करें","Tap to clean temple"),
-                            fontSize=16.sp,
-                            fontWeight=FontWeight.SemiBold
-                        )
-                    }
-                }
-            }
-        }
         // Top options bar leaves the entire altar and thali free of text before, during, and after aarti.
-        if(!menu && !musicSheet && !devotionSheet && !customizer && !mindfulnessScreen) {
+        val showSanctumTopBar=!menu && !musicSheet && !devotionSheet && !customizer && !mindfulnessScreen
+        if(showSanctumTopBar) {
             val hasMusic=bhajan.current!=null || bhajan.loading
             Row(
                 Modifier
@@ -512,10 +577,59 @@ fun MandirHomeScreen(modifier:Modifier=Modifier) {
                     )
                 }
                 SacredMenuButton(
-                    onClick={menu=true},
-                    contentDescription=tr("मंदिर विकल्प","Temple options")
+                    onClick={
+                        val wasHighlighted=menuHighlightPending || coinCollectionActive
+                        coinCollectionActive=false
+                        coinHasArrived=false
+                        menuImpactPulse=0f
+                        if(wasHighlighted) {
+                            menuHighlightDate=null
+                            prefs.edit().remove(DailyDiyaState.KEY_MENU_HIGHLIGHT_DATE).apply()
+                            profileCoinHighlight=true
+                        }
+                        menu=true
+                    },
+                    contentDescription=tr("मंदिर विकल्प","Temple options"),
+                    highlighted=menuHighlighted,
+                    impactPulse=menuImpactPulse,
+                    animateHighlight=foreground,
+                    highlightStateDescription=tr("नया पुण्य सिक्का प्राप्त हुआ","New punya coin collected"),
+                    modifier=Modifier.onGloballyPositioned { coords ->
+                        menuButtonCenterInRoot=coords.boundsInRoot().center
+                    }
                 )
             }
+        }
+        if(coinCollectionActive && showSanctumTopBar && rootSize.width>0 && rootSize.height>0) {
+            val coinViewport=remember(rootSize) {
+                TempleViewport(rootSize.width.toFloat(),rootSize.height.toFloat())
+            }
+            val coinIdolPlacement=remember(selection) {IdolPlacement(selection)}
+            val coinOrigin=remember(coinViewport,coinIdolPlacement) {
+                val anchor=TemplePoint(
+                    x=0.50f,
+                    y=(coinIdolPlacement.top + coinIdolPlacement.height * 0.70f).coerceIn(0.48f,0.66f)
+                )
+                coinViewport.pixel(anchor).let {Offset(it.x,it.y)}
+            }
+            val density=LocalDensity.current
+            val coinTarget=if(menuButtonCenterInRoot!=Offset.Unspecified) {
+                menuButtonCenterInRoot - rootTopLeft
+            } else {
+                with(density) {Offset(rootSize.width - 38.dp.toPx(),56.dp.toPx())}
+            }
+            CoinCollectionOverlay(
+                runId=coinCollectionRunId,
+                origin=coinOrigin,
+                target=coinTarget,
+                visible=true,
+                onFirstCoinArrived={coinHasArrived=true},
+                onImpactPulse={menuImpactPulse=it},
+                onFinished={
+                    coinCollectionActive=false
+                    menuImpactPulse=0f
+                }
+            )
         }
         if(mindfulnessScreen) ShrineControlsTheme {
             MindfulnessMeditationScreen(
@@ -562,33 +676,34 @@ fun MandirHomeScreen(modifier:Modifier=Modifier) {
             onSignedIn={if(customizerDraft!=null) {devotionSheet=false;customizer=true}}) }
         if(musicSheet) BhajanPlayerSheet(bhajan,hindi,{musicSheet=false;if(customizerDraft!=null) customizer=true})
         ShrineControlsTheme {
-            MandirNavigationDrawer(menu,{menu=false},hindi) {
+            MandirNavigationDrawer(menu,{menu=false;profileCoinHighlight=false},hindi) {
                 if(bhajan.current != null || bhajan.loading) {
-                    BhajanMiniPlayer(bhajan,hindi,{analytics.logDrawerItemSelected("mini_player");menu=false;musicSheet=true})
+                    BhajanMiniPlayer(bhajan,hindi,{analytics.logDrawerItemSelected("mini_player");menu=false;profileCoinHighlight=false;musicSheet=true})
                     Spacer(Modifier.height(4.dp))
                 }
                 // Profile & Devotion Coins Card
                 SacredDrawerCard(
                     title=tr("मेरी प्रोफ़ाइल","My profile"),
                     subtitle=if(account.signedIn) tr("भक्ति खाता जुड़ा है","Devotion account active") else tr("प्रगति और सिक्के सहेजें","Save progress & coins"),
-                    leadingIcon={Icon(Icons.Outlined.AccountCircle,null,tint=RitualGold,modifier=Modifier.size(24.dp))},
+                    leadingIcon={Icon(Icons.Outlined.AccountCircle,null,tint=if(profileCoinHighlight) Color(0xFFD85816) else RitualGold,modifier=Modifier.size(24.dp))},
+                    featured=profileCoinHighlight,
                     trailingContent={
                         Surface(
                             shape=RoundedCornerShape(50),
-                            color=Color(0xFFF3E2C3),
-                            border=BorderStroke(1.dp,Color(0x66B3833B))
+                            color=if(profileCoinHighlight) Color(0xFFFCE3A4) else Color(0xFFF3E2C3),
+                            border=BorderStroke(if(profileCoinHighlight) 1.5.dp else 1.dp,if(profileCoinHighlight) Color(0xFFD85816) else Color(0x66B3833B))
                         ) {
                             Row(
                                 Modifier.padding(horizontal=10.dp,vertical=4.dp),
                                 verticalAlignment=Alignment.CenterVertically,
                                 horizontalArrangement=Arrangement.spacedBy(4.dp)
                             ) {
-                                Icon(Icons.Outlined.Toll,null,tint=RitualGold,modifier=Modifier.size(15.dp))
+                                Icon(Icons.Outlined.Toll,null,tint=if(profileCoinHighlight) Color(0xFFD85816) else RitualGold,modifier=Modifier.size(15.dp))
                                 Text("${account.coins}",fontSize=13.sp,fontWeight=androidx.compose.ui.text.font.FontWeight.Bold,color=RitualInk)
                             }
                         }
                     },
-                    onClick={analytics.logDrawerItemSelected("profile");menu=false;devotionPage=DevotionPage.PROFILE;devotionSheet=true}
+                    onClick={analytics.logDrawerItemSelected("profile");menu=false;profileCoinHighlight=false;devotionPage=DevotionPage.PROFILE;devotionSheet=true}
                 )
 
                 // Featured Customization Card: Mandir Sajaye
@@ -871,86 +986,211 @@ fun MandirHomeScreen(modifier:Modifier=Modifier) {
     }
 }
 
-/** Glass temple medallion with the same pearl reflections as the ritual dock. */
+/** Glass temple medallion with the same pearl reflections as the ritual dock, plus golden highlight state after Punya coin collection. */
 @Composable
-private fun SacredMenuButton(onClick: () -> Unit, contentDescription: String, modifier: Modifier = Modifier) {
+private fun SacredMenuButton(
+    onClick: () -> Unit,
+    contentDescription: String,
+    modifier: Modifier = Modifier,
+    highlighted: Boolean = false,
+    impactPulse: Float = 0f,
+    animateHighlight: Boolean = true,
+    highlightStateDescription: String? = null
+) {
     val shape = CircleShape
-    Surface(
-        onClick = onClick,
+    var breathe = 0f
+    var ringPhase = 0f
+    if (highlighted && animateHighlight) {
+        val transition = rememberInfiniteTransition(label = "SacredMenuHighlight")
+        breathe = transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1500, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "MenuGlowBreathe"
+        ).value
+        ringPhase = transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 2100, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "MenuPulseRing"
+        ).value
+    } else if (highlighted) {
+        breathe = 0.65f
+    }
+
+    val buttonScale = 1f + 0.14f * impactPulse.coerceIn(0f, 1f) + (if (highlighted) 0.03f * breathe else 0f)
+    val glassModifier = if (highlighted) {
+        Modifier.templeGlassHighlighted(shape)
+    } else {
+        Modifier.templeGlass(shape, TempleGlassControlTint)
+    }
+
+    Box(
         modifier = modifier
             .size(48.dp)
-            .templeGlass(shape, TempleGlassControlTint)
-            .semantics {
-                this.contentDescription = contentDescription
+            .drawBehind {
+                if (highlighted || impactPulse > 0.01f) {
+                    val center = Offset(size.width / 2f, size.height / 2f)
+                    val strength = maxOf(if (highlighted) (0.72f + 0.28f * breathe) else 0f, impactPulse)
+                    val haloRadius = 38.dp.toPx() * (0.94f + 0.14f * strength)
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                Color(0x88FF9E2C).copy(alpha = 0.56f * strength),
+                                Color(0x55D8AF52).copy(alpha = 0.32f * strength),
+                                Color.Transparent
+                            ),
+                            center = center,
+                            radius = haloRadius
+                        ),
+                        radius = haloRadius,
+                        center = center,
+                        blendMode = BlendMode.Screen
+                    )
+                    if (highlighted && animateHighlight) {
+                        val ringRadius = 24.dp.toPx() + 13.dp.toPx() * ringPhase
+                        val ringAlpha = (1f - ringPhase).coerceIn(0f, 1f) * 0.78f
+                        drawCircle(
+                            color = Color(0xFFFFE777).copy(alpha = ringAlpha),
+                            radius = ringRadius,
+                            center = center,
+                            style = Stroke(width = 1.7.dp.toPx() * (1f - 0.45f * ringPhase)),
+                            blendMode = BlendMode.Screen
+                        )
+                    }
+                }
+            }
+            .drawWithContent {
+                drawContent()
+                if (highlighted) {
+                    // Auspicious golden Punya coin jewel badge on the top-end rim (zero Text nodes).
+                    val badgeScale = 0.94f + 0.12f * breathe + 0.12f * impactPulse.coerceIn(0f, 1f)
+                    val badgeCenter = Offset(size.width - 5.dp.toPx(), 5.dp.toPx())
+                    val badgeR = 5.8.dp.toPx() * badgeScale
+                    drawCircle(
+                        color = Color(0x551A0F07),
+                        radius = badgeR + 1.6.dp.toPx(),
+                        center = badgeCenter + Offset(0.5.dp.toPx(), 1.2.dp.toPx())
+                    )
+                    drawCircle(
+                        color = Color(0xFFFFFDF8),
+                        radius = badgeR + 1.4.dp.toPx(),
+                        center = badgeCenter
+                    )
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                Color(0xFFFFFDF8),
+                                Color(0xFFFFCA3A),
+                                Color(0xFFD85816)
+                            ),
+                            center = badgeCenter - Offset(badgeR * 0.25f, badgeR * 0.25f),
+                            radius = badgeR * 1.35f
+                        ),
+                        radius = badgeR,
+                        center = badgeCenter
+                    )
+                    drawCircle(
+                        color = Color(0xFF9C5410).copy(alpha = 0.55f),
+                        radius = badgeR * 0.62f,
+                        center = badgeCenter,
+                        style = Stroke(width = 0.8.dp.toPx())
+                    )
+                }
             },
-        shape = shape,
-        color = Color.Transparent,
-        contentColor = RitualInk
+        contentAlignment = Alignment.Center
     ) {
-        Box(
-            Modifier
-                .fillMaxSize(),
-            contentAlignment = Alignment.Center
+        Surface(
+            onClick = onClick,
+            modifier = Modifier
+                .fillMaxSize()
+                .testTag("sacred-menu-button")
+                .graphicsLayer {
+                    scaleX = buttonScale
+                    scaleY = buttonScale
+                }
+                .then(glassModifier)
+                .semantics {
+                    this.contentDescription = contentDescription
+                    if (highlighted && highlightStateDescription != null) {
+                        this.stateDescription = highlightStateDescription
+                    }
+                },
+            shape = shape,
+            color = Color.Transparent,
+            contentColor = RitualInk
         ) {
-            Canvas(Modifier.fillMaxSize()) {
-                val cx = size.width / 2f
-                val cy = size.height / 2f
-                val r = size.minDimension / 2f
-                // Subtle inner brass filigree ring
-                drawCircle(
-                    color = Color(0x44B3833B),
-                    radius = r - 4.dp.toPx(),
-                    center = Offset(cx, cy),
-                    style = Stroke(width = 1.dp.toPx())
-                )
-                // Four cardinal golden bindu accents on the inner ring
-                val dotR = 1.3.dp.toPx()
-                val ringR = r - 4.dp.toPx()
-                listOf(
-                    Offset(cx, cy - ringR),
-                    Offset(cx, cy + ringR),
-                    Offset(cx - ringR, cy),
-                    Offset(cx + ringR, cy)
-                ).forEach { pt ->
-                    drawCircle(Color(0xFFB3833B), radius = dotR, center = pt)
-                }
+            Box(
+                Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(Modifier.fillMaxSize()) {
+                    val cx = size.width / 2f
+                    val cy = size.height / 2f
+                    val r = size.minDimension / 2f
+                    // Subtle inner brass filigree ring (brightens when highlighted)
+                    drawCircle(
+                        color = if (highlighted) Color(0xB39C6514) else Color(0x44B3833B),
+                        radius = r - 4.dp.toPx(),
+                        center = Offset(cx, cy),
+                        style = Stroke(width = if (highlighted) 1.3.dp.toPx() else 1.dp.toPx())
+                    )
+                    // Four cardinal golden bindu accents on the inner ring
+                    val dotR = 1.3.dp.toPx()
+                    val ringR = r - 4.dp.toPx()
+                    val accentColor = if (highlighted) Color(0xFFD85816) else Color(0xFFB3833B)
+                    listOf(
+                        Offset(cx, cy - ringR),
+                        Offset(cx, cy + ringR),
+                        Offset(cx - ringR, cy),
+                        Offset(cx + ringR, cy)
+                    ).forEach { pt ->
+                        drawCircle(accentColor, radius = dotR, center = pt)
+                    }
 
-                // Sacred Kalash / Lotus finial crest above the three ritual lines
-                val crestPath = Path().apply {
-                    moveTo(cx, cy - 9.5.dp.toPx())
-                    quadraticBezierTo(cx + 3.5.dp.toPx(), cy - 6.5.dp.toPx(), cx, cy - 5.dp.toPx())
-                    quadraticBezierTo(cx - 3.5.dp.toPx(), cy - 6.5.dp.toPx(), cx, cy - 9.5.dp.toPx())
-                    close()
-                }
-                drawPath(crestPath, Color(0xFFB3833B))
+                    // Sacred Kalash / Lotus finial crest above the three ritual lines
+                    val crestPath = Path().apply {
+                        moveTo(cx, cy - 9.5.dp.toPx())
+                        quadraticBezierTo(cx + 3.5.dp.toPx(), cy - 6.5.dp.toPx(), cx, cy - 5.dp.toPx())
+                        quadraticBezierTo(cx - 3.5.dp.toPx(), cy - 6.5.dp.toPx(), cx, cy - 9.5.dp.toPx())
+                        close()
+                    }
+                    drawPath(crestPath, accentColor)
 
-                // Three refined ceremonial menu bars with tapered proportions
-                val stroke = 2.1.dp.toPx()
-                val cap = StrokeCap.Round
-                // Top bar
-                drawLine(
-                    color = RitualInk,
-                    start = Offset(cx - 7.5.dp.toPx(), cy - 2.dp.toPx()),
-                    end = Offset(cx + 7.5.dp.toPx(), cy - 2.dp.toPx()),
-                    strokeWidth = stroke,
-                    cap = cap
-                )
-                // Middle wider bar with golden tips
-                drawLine(
-                    color = Color(0xFF8C5E1A),
-                    start = Offset(cx - 9.5.dp.toPx(), cy + 2.8.dp.toPx()),
-                    end = Offset(cx + 9.5.dp.toPx(), cy + 2.8.dp.toPx()),
-                    strokeWidth = stroke,
-                    cap = cap
-                )
-                // Bottom bar
-                drawLine(
-                    color = RitualInk,
-                    start = Offset(cx - 6.5.dp.toPx(), cy + 7.6.dp.toPx()),
-                    end = Offset(cx + 6.5.dp.toPx(), cy + 7.6.dp.toPx()),
-                    strokeWidth = stroke,
-                    cap = cap
-                )
+                    // Three refined ceremonial menu bars with tapered proportions
+                    val stroke = 2.1.dp.toPx()
+                    val cap = StrokeCap.Round
+                    // Top bar
+                    drawLine(
+                        color = RitualInk,
+                        start = Offset(cx - 7.5.dp.toPx(), cy - 2.dp.toPx()),
+                        end = Offset(cx + 7.5.dp.toPx(), cy - 2.dp.toPx()),
+                        strokeWidth = stroke,
+                        cap = cap
+                    )
+                    // Middle wider bar with golden/saffron highlight
+                    drawLine(
+                        color = if (highlighted) Color(0xFFB84C14) else Color(0xFF8C5E1A),
+                        start = Offset(cx - 9.5.dp.toPx(), cy + 2.8.dp.toPx()),
+                        end = Offset(cx + 9.5.dp.toPx(), cy + 2.8.dp.toPx()),
+                        strokeWidth = stroke,
+                        cap = cap
+                    )
+                    // Bottom bar
+                    drawLine(
+                        color = RitualInk,
+                        start = Offset(cx - 6.5.dp.toPx(), cy + 7.6.dp.toPx()),
+                        end = Offset(cx + 6.5.dp.toPx(), cy + 7.6.dp.toPx()),
+                        strokeWidth = stroke,
+                        cap = cap
+                    )
+                }
             }
         }
     }

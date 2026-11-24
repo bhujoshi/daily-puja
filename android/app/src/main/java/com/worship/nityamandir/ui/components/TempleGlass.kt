@@ -36,6 +36,17 @@ val TempleGlassSheen = Brush.linearGradient(
     1f to Color(0x14FFFFFF)
 )
 
+// Highlighted warm sunlit temple brass glass for post-aarti reward callouts.
+val TempleGlassHighlightTint = Brush.verticalGradient(
+    0f to Color(0xF5FFF9EA),
+    .52f to Color(0xEEFFE7AA),
+    1f to Color(0xE6F0C563)
+)
+
+val TempleGlassHighlightRim = Brush.linearGradient(
+    listOf(Color(0xFFFFFDF8), Color(0xFFFFCA3A), Color(0xFFD8AF52), Color(0xFFFF9E2C))
+)
+
 /** Transparent layers preserve the live scene beneath the controls. */
 fun Modifier.templeGlass(shape: Shape, tint: Brush = TempleGlassTint): Modifier =
     shadow(10.dp, shape, ambientColor = Color(0x381A1108), spotColor = Color(0x381A1108))
@@ -43,3 +54,11 @@ fun Modifier.templeGlass(shape: Shape, tint: Brush = TempleGlassTint): Modifier 
         .background(tint)
         .background(TempleGlassSheen)
         .border(1.dp, TempleGlassRim, shape)
+
+/** Warm golden temple glass highlight preserving legibility over any shrine backdrop. */
+fun Modifier.templeGlassHighlighted(shape: Shape): Modifier =
+    shadow(14.dp, shape, ambientColor = Color(0x70FF9E2C), spotColor = Color(0x70D85816))
+        .clip(shape)
+        .background(TempleGlassHighlightTint)
+        .background(TempleGlassSheen)
+        .border(1.8.dp, TempleGlassHighlightRim, shape)
