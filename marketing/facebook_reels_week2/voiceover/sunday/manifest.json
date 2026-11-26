@@ -1,0 +1,50 @@
+{
+  "day": "sunday",
+  "voice": "hi-IN-SwaraNeural",
+  "pitch": "-4Hz",
+  "rate": "+6%",
+  "segments": [
+    {
+      "index": 1,
+      "file": "seg_1.mp3",
+      "start_sec": 0.25,
+      "max_dur_sec": 3.0,
+      "text": "अपने फ़ोन में सजाएँ अपना पवित्र मंदिर।"
+    },
+    {
+      "index": 2,
+      "file": "seg_2.mp3",
+      "start_sec": 3.42,
+      "max_dur_sec": 2.42,
+      "text": "एक टच से घंटी बजाएँ और दीप जलाएँ।"
+    },
+    {
+      "index": 3,
+      "file": "seg_3.mp3",
+      "start_sec": 5.98,
+      "max_dur_sec": 2.35,
+      "text": "ताज़े पुष्प चढ़ाएँ और लाइव आरती करें।"
+    },
+    {
+      "index": 4,
+      "file": "seg_4.mp3",
+      "start_sec": 8.48,
+      "max_dur_sec": 1.88,
+      "text": "सुनें पावन शंखनाद की मधुर ध्वनि।"
+    },
+    {
+      "index": 5,
+      "file": "seg_5.mp3",
+      "start_sec": 10.5,
+      "max_dur_sec": 2.22,
+      "text": "नौ देवता और भजन बिल्कुल बिना विज्ञापन के।"
+    },
+    {
+      "index": 6,
+      "file": "seg_6.mp3",
+      "start_sec": 12.92,
+      "max_dur_sec": 4.55,
+      "text": "अभी प्ले स्टोर पर सर्च करें पवित्र मंदिर और फ्री डाउनलोड करें। जय श्री राम।"
+    }
+  ]
+}

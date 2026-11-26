@@ -1,0 +1,64 @@
+{
+  "day": "saturday",
+  "voice": "hi-IN-SwaraNeural",
+  "pitch": "-4Hz",
+  "rate": "+8%",
+  "total_duration": 33.99,
+  "beats": [
+    {
+      "index": 1,
+      "id": "hook",
+      "file": "beat_1_hook.mp3",
+      "text": "क्या शाम होते-होते मन थका और भारी लगता है? तो शनिवार संध्या ये तीन नियम अपनाएँ।",
+      "beat_start": 0.0,
+      "vo_start": 0.3,
+      "speech_dur": 5.311,
+      "vo_end": 5.611,
+      "beat_end": 6.061
+    },
+    {
+      "index": 2,
+      "id": "step1_breathe",
+      "file": "beat_2_step1_breathe.mp3",
+      "text": "पहला, दो मिनट रुककर गहरी सांस लें और मन में बोलें, जय शनिदेव।",
+      "beat_start": 6.061,
+      "vo_start": 6.311,
+      "speech_dur": 4.685,
+      "vo_end": 10.996,
+      "beat_end": 12.346
+    },
+    {
+      "index": 3,
+      "id": "step2_ritual",
+      "file": "beat_3_step2_ritual.mp3",
+      "text": "दूसरा, संध्या दीप और लोबान धूप जलाकर दिन भर की थकान छोड़ दें।",
+      "beat_start": 12.346,
+      "vo_start": 12.596,
+      "speech_dur": 4.47,
+      "vo_end": 17.066,
+      "beat_end": 18.016
+    },
+    {
+      "index": 4,
+      "id": "step3_shankh",
+      "file": "beat_4_step3_shankh.mp3",
+      "text": "तीसरा, नीले पुष्प, आरती और शंखनाद के साथ शांत रात्रि का स्वागत करें।",
+      "beat_start": 18.016,
+      "vo_start": 18.266,
+      "speech_dur": 5.063,
+      "vo_end": 23.329,
+      "beat_end": 24.679
+    },
+    {
+      "index": 5,
+      "id": "soft_bridge",
+      "file": "beat_5_soft_bridge.mp3",
+      "text": "घर पर हों या सफ़र में, बिना विज्ञापन के रोज़ संध्या दीपदान और आरती के लिए प्ले स्टोर पर सर्च करें पवित्र मंदिर। जय शनिदेव।",
+      "beat_start": 24.679,
+      "vo_start": 24.979,
+      "speech_dur": 8.316,
+      "vo_end": 33.295,
+      "beat_end": 33.995
+    }
+  ]
+}

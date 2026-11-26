@@ -1,0 +1,64 @@
+{
+  "day": "tuesday",
+  "voice": "hi-IN-SwaraNeural",
+  "pitch": "-4Hz",
+  "rate": "+8%",
+  "total_duration": 33.4,
+  "beats": [
+    {
+      "index": 1,
+      "id": "hook",
+      "file": "beat_1_hook.mp3",
+      "text": "मंगलवार को मन में डर या आलस्य लगे? तो सुबह बस तीन हनुमान नियम अपनाएँ।",
+      "beat_start": 0.0,
+      "vo_start": 0.3,
+      "speech_dur": 4.876,
+      "vo_end": 5.176,
+      "beat_end": 5.626
+    },
+    {
+      "index": 2,
+      "id": "step1_breathe",
+      "file": "beat_2_step1_breathe.mp3",
+      "text": "पहला, एक गहरी सांस लें और दृढ़ मन से बोलें, जय बजरंगबली।",
+      "beat_start": 5.626,
+      "vo_start": 5.876,
+      "speech_dur": 4.565,
+      "vo_end": 10.441,
+      "beat_end": 11.791
+    },
+    {
+      "index": 3,
+      "id": "step2_ritual",
+      "file": "beat_3_step2_ritual.mp3",
+      "text": "दूसरा, ताज़े पुष्प और घी का दीप जलाकर अपने हर डर को त्याग दें।",
+      "beat_start": 11.791,
+      "vo_start": 12.041,
+      "speech_dur": 4.37,
+      "vo_end": 16.411,
+      "beat_end": 17.361
+    },
+    {
+      "index": 4,
+      "id": "step3_shankh",
+      "file": "beat_4_step3_shankh.mp3",
+      "text": "तीसरा, आरती और शंखनाद के साथ अटूट आत्मविश्वास से दिन शुरू करें।",
+      "beat_start": 17.361,
+      "vo_start": 17.611,
+      "speech_dur": 4.739,
+      "vo_end": 22.35,
+      "beat_end": 23.7
+    },
+    {
+      "index": 5,
+      "id": "soft_bridge",
+      "file": "beat_5_soft_bridge.mp3",
+      "text": "व्यस्त सुबह या सफ़र में, बिना विज्ञापन के रोज़ हनुमान पूजा और चालीसा के लिए प्ले स्टोर पर सर्च करें पवित्र मंदिर। जय बजरंगबली।",
+      "beat_start": 23.7,
+      "vo_start": 24.0,
+      "speech_dur": 8.695,
+      "vo_end": 32.695,
+      "beat_end": 33.395
+    }
+  ]
+}

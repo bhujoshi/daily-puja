@@ -1,0 +1,64 @@
+{
+  "day": "wednesday",
+  "voice": "hi-IN-SwaraNeural",
+  "pitch": "-4Hz",
+  "rate": "+8%",
+  "total_duration": 35.6,
+  "beats": [
+    {
+      "index": 1,
+      "id": "hook",
+      "file": "beat_1_hook.mp3",
+      "text": "बुधवार को हर काम में स्पष्टता और सफलता चाहते हैं? तो सुबह ये तीन गणेश नियम अपनाएँ।",
+      "beat_start": 0.0,
+      "vo_start": 0.3,
+      "speech_dur": 5.493,
+      "vo_end": 5.793,
+      "beat_end": 6.243
+    },
+    {
+      "index": 2,
+      "id": "step1_breathe",
+      "file": "beat_2_step1_breathe.mp3",
+      "text": "पहला, एक गहरी सांस लें और शांत मन से बोलें, ॐ गं गणपतये नमः।",
+      "beat_start": 6.243,
+      "vo_start": 6.493,
+      "speech_dur": 4.987,
+      "vo_end": 11.48,
+      "beat_end": 12.83
+    },
+    {
+      "index": 3,
+      "id": "step2_ritual",
+      "file": "beat_3_step2_ritual.mp3",
+      "text": "दूसरा, कल के सूखे फूल और पुरानी उलझनें हटाकर ताज़े पुष्प अर्पित करें।",
+      "beat_start": 12.83,
+      "vo_start": 13.08,
+      "speech_dur": 5.093,
+      "vo_end": 18.173,
+      "beat_end": 19.223
+    },
+    {
+      "index": 4,
+      "id": "step3_shankh",
+      "file": "beat_4_step3_shankh.mp3",
+      "text": "तीसरा, दीपक, मोदक भोग और पावन शंखनाद से मंगल आरंभ करें।",
+      "beat_start": 19.223,
+      "vo_start": 19.473,
+      "speech_dur": 4.57,
+      "vo_end": 24.043,
+      "beat_end": 25.393
+    },
+    {
+      "index": 5,
+      "id": "soft_bridge",
+      "file": "beat_5_soft_bridge.mp3",
+      "text": "घर से दूर हों या सफ़र में, प्रातः मंदिर शुद्धि से आरती तक बिना विज्ञापन के रोज़ पूजा करें पवित्र मंदिर ऐप पर। गणपति बप्पा मोरया।",
+      "beat_start": 25.393,
+      "vo_start": 25.693,
+      "speech_dur": 9.206,
+      "vo_end": 34.899,
+      "beat_end": 35.599
+    }
+  ]
+}

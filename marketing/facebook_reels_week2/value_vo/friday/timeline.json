@@ -1,0 +1,64 @@
+{
+  "day": "friday",
+  "voice": "hi-IN-SwaraNeural",
+  "pitch": "-4Hz",
+  "rate": "+8%",
+  "total_duration": 34.81,
+  "beats": [
+    {
+      "index": 1,
+      "id": "hook",
+      "file": "beat_1_hook.mp3",
+      "text": "घर में सुख-शांति और सकारात्मक ऊर्जा चाहते हैं? तो शुक्रवार सुबह ये तीन छोटे नियम अपनाएँ।",
+      "beat_start": 0.0,
+      "vo_start": 0.3,
+      "speech_dur": 5.907,
+      "vo_end": 6.207,
+      "beat_end": 6.657
+    },
+    {
+      "index": 2,
+      "id": "step1_breathe",
+      "file": "beat_2_step1_breathe.mp3",
+      "text": "पहला, एक शांत सांस लें और श्रद्धा से बोलें, जय माता दी।",
+      "beat_start": 6.657,
+      "vo_start": 6.907,
+      "speech_dur": 4.412,
+      "vo_end": 11.319,
+      "beat_end": 12.669
+    },
+    {
+      "index": 3,
+      "id": "step2_ritual",
+      "file": "beat_3_step2_ritual.mp3",
+      "text": "दूसरा, घर के बड़ों और माता-पिता का आशीर्वाद लें और घी का दीपक जलाएँ।",
+      "beat_start": 12.669,
+      "vo_start": 12.919,
+      "speech_dur": 5.224,
+      "vo_end": 18.143,
+      "beat_end": 19.093
+    },
+    {
+      "index": 4,
+      "id": "step3_shankh",
+      "file": "beat_4_step3_shankh.mp3",
+      "text": "तीसरा, महा-आरती और पावन शंखनाद से पूरे घर में शुभ ऊर्जा फैलाएँ।",
+      "beat_start": 19.093,
+      "vo_start": 19.343,
+      "speech_dur": 4.769,
+      "vo_end": 24.112,
+      "beat_end": 25.462
+    },
+    {
+      "index": 5,
+      "id": "soft_bridge",
+      "file": "beat_5_soft_bridge.mp3",
+      "text": "अपने और माता-पिता के फ़ोन में बिना किसी विज्ञापन के शांत पूजा के लिए, प्ले स्टोर पर सर्च करें पवित्र मंदिर। जय माता दी।",
+      "beat_start": 25.462,
+      "vo_start": 25.762,
+      "speech_dur": 8.352,
+      "vo_end": 34.114,
+      "beat_end": 34.814
+    }
+  ]
+}

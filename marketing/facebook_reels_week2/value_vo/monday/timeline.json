@@ -1,0 +1,64 @@
+{
+  "day": "monday",
+  "voice": "hi-IN-SwaraNeural",
+  "pitch": "-4Hz",
+  "rate": "+8%",
+  "total_duration": 31.73,
+  "beats": [
+    {
+      "index": 1,
+      "id": "hook",
+      "file": "beat_1_hook.mp3",
+      "text": "सोमवार की भागदौड़ में मन बेचैन लगे? तो सुबह बस तीन शिव नियम अपनाएँ।",
+      "beat_start": 0.0,
+      "vo_start": 0.3,
+      "speech_dur": 4.654,
+      "vo_end": 4.954,
+      "beat_end": 5.404
+    },
+    {
+      "index": 2,
+      "id": "step1_breathe",
+      "file": "beat_2_step1_breathe.mp3",
+      "text": "पहला, एक गहरी सांस लें और मन में बोलें, ॐ नमः शिवाय।",
+      "beat_start": 5.404,
+      "vo_start": 5.654,
+      "speech_dur": 4.21,
+      "vo_end": 9.864,
+      "beat_end": 11.214
+    },
+    {
+      "index": 3,
+      "id": "step2_abhishek",
+      "file": "beat_3_step2_abhishek.mp3",
+      "text": "दूसरा, महादेव को जल अर्पित कर आज का सारा तनाव छोड़ दें।",
+      "beat_start": 11.214,
+      "vo_start": 11.464,
+      "speech_dur": 4.098,
+      "vo_end": 15.562,
+      "beat_end": 16.512
+    },
+    {
+      "index": 4,
+      "id": "step3_shankh",
+      "file": "beat_4_step3_shankh.mp3",
+      "text": "तीसरा, दीपक और पावन शंखनाद से सकारात्मक दिन शुरू करें।",
+      "beat_start": 16.512,
+      "vo_start": 16.762,
+      "speech_dur": 4.097,
+      "vo_end": 20.859,
+      "beat_end": 22.209
+    },
+    {
+      "index": 5,
+      "id": "soft_bridge",
+      "file": "beat_5_soft_bridge.mp3",
+      "text": "घर से दूर हों या व्यस्त सुबह, रोज़ की यह शांत पूजा पवित्र मंदिर ऐप पर भी निशुल्क और बिना विज्ञापन के करें। हर हर महादेव।",
+      "beat_start": 22.209,
+      "vo_start": 22.509,
+      "speech_dur": 8.526,
+      "vo_end": 31.035,
+      "beat_end": 31.735
+    }
+  ]
+}
