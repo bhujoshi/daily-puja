@@ -31,33 +31,43 @@ func TestCalculateAging(t *testing.T) {
 			maxWither:        0.0,
 		},
 		{
-			name:             "Next Morning (18 hours after worship)",
+			name:             "Wither threshold (6 hours after worship)",
+			worshipOffset:    -6 * time.Hour,
+			cleanOffset:      -6 * time.Hour,
+			expectNeedsClean: true,
+			minDust:          0.0,
+			maxDust:          0.0,
+			minWither:        0.55,
+			maxWither:        0.60,
+		},
+		{
+			name:             "Next Morning (18 hours after worship - no dirt accumulation)",
 			worshipOffset:    -18 * time.Hour,
 			cleanOffset:      -18 * time.Hour,
 			expectNeedsClean: true,
-			minDust:          0.04, // (18-14)/72 = 0.055
-			maxDust:          0.07,
-			minWither:        0.2, // (18-12)/24 = 0.25
-			maxWither:        0.3,
+			minDust:          0.0,
+			maxDust:          0.0,
+			minWither:        0.70,
+			maxWither:        0.85,
 		},
 		{
-			name:             "Neglected (48 hours after worship)",
+			name:             "Multiple Days (48 hours after worship - no dirt accumulation)",
 			worshipOffset:    -48 * time.Hour,
 			cleanOffset:      -48 * time.Hour,
 			expectNeedsClean: true,
-			minDust:          0.40, // (48-14)/72 = 0.472
-			maxDust:          0.50,
-			minWither:        1.0, // (48-12)/24 > 1.0 => 1.0
+			minDust:          0.0,
+			maxDust:          0.0,
+			minWither:        0.90,
 			maxWither:        1.0,
 		},
 		{
-			name:             "Heavily Neglected (100 hours after worship)",
-			worshipOffset:    -100 * time.Hour,
-			cleanOffset:      -100 * time.Hour,
+			name:             "Week Elapsed (168 hours after worship - zero dirt)",
+			worshipOffset:    -168 * time.Hour,
+			cleanOffset:      -168 * time.Hour,
 			expectNeedsClean: true,
-			minDust:          1.0, // (100-14)/72 > 1.0 => 1.0
-			maxDust:          1.0,
-			minWither:        1.0,
+			minDust:          0.0,
+			maxDust:          0.0,
+			minWither:        0.99,
 			maxWither:        1.0,
 		},
 	}

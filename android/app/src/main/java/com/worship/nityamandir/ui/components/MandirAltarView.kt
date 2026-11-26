@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import com.worship.nityamandir.data.FlowerAssets
 import com.worship.nityamandir.data.ShrineCatalog
 import com.worship.nityamandir.data.ShrineSelection
 import com.worship.nityamandir.engine.*
@@ -167,7 +168,6 @@ private fun SpriteLayer(
 @Composable
 fun MandirAltarView(
     session: WorshipSession,
-    dustLevel: Float,
     flowerWitherFactor: Float,
     bathTarget: Int?, bathProgress: Float,
     flowerFlights: List<FlowerFlight>,
@@ -180,7 +180,6 @@ fun MandirAltarView(
     onPrasadClick: () -> Unit = {},
     onWaterClick: (Int?) -> Unit = {},
     onTilakClick: () -> Unit = {},
-    cobwebLevel: Float = 0f,
     selection: ShrineSelection = ShrineSelection(),
     modifier: Modifier = Modifier,
     cleanedAreas: List<TemplePoint> = emptyList(),
@@ -218,30 +217,33 @@ fun MandirAltarView(
         rememberAssetImage(catalog.option("aarti", selection).thumbnail)
     } else null
     val prasadBitmap = rememberAssetImage(catalog.option("prasad", selection).thumbnail)
-    val peonyBitmap = rememberAssetImage("shrine/flowers/peony.webp")
-    val flowerSpritePaths = remember(selection) {
-        catalog.flowerSpritePaths(selection).filterNot { it.endsWith("peony.webp") }
-            .ifEmpty { listOf("shrine/flowers/sunflower.webp") }
+    val plateFlowerPaths = remember(selection) {
+        catalog.plateFlowerSlots(selection, TempleSceneLayout.FLOWER_COUNT)
     }
-    val flowerBitmaps = flowerSpritePaths.map { rememberAssetImage(it) }
-
-    fun flowerBitmapForSlot(index: Int, onPlate: Boolean = true): ImageBitmap {
-        if (onPlate && index == 9 && "original" in selection.flowerIds) {
-            return peonyBitmap
-        }
-        if (selection.flowerIds == listOf("original") && flowerBitmaps.size >= 2) {
-            return when (index) {
-                2, 5, 7, 8 -> flowerBitmaps[1] // Pitambar golden-yellow Marigolds
-                else -> flowerBitmaps[0] // Vibrant orange Marigolds
+    fun flowerPathForSlot(index: Int): String =
+        plateFlowerPaths[Math.floorMod(index, plateFlowerPaths.size)]
+    val requiredFlowerPaths = remember(plateFlowerPaths, session.offeredFlowers, flowerWitherFactor) {
+        buildSet {
+            addAll(plateFlowerPaths)
+            session.offeredFlowers.forEach { offering ->
+                val fresh = offering.flowerPath ?: flowerPathForSlot(offering.flowerIndex)
+                add(fresh)
+                if (flowerWitherFactor > 0f) {
+                    add(FlowerAssets.weatheredPath(fresh))
+                }
             }
         }
-        return flowerBitmaps[index % flowerBitmaps.size]
     }
+    val flowerBitmapsByPath = remember(requiredFlowerPaths) {
+        requiredFlowerPaths.associateWith { path -> AssetImageCache.image(context, path) }
+    }
+    fun flowerBitmapForPath(path: String): ImageBitmap =
+        flowerBitmapsByPath[path] ?: AssetImageCache.image(context, path)
 
     val incensePoint = idolPlacement.space.incense
     val incenseWidth = when (selection["incense"]) {
-        "dhoop" -> .084f
-        "kamal_dhoop" -> .102f
+        "dhoop" -> .080f
+        "kamal_dhoop" -> .094f
         else -> TempleSceneLayout.INCENSE_WIDTH
     }
     val incenseAspect = incenseBitmap.height.toFloat() / incenseBitmap.width.toFloat().coerceAtLeast(1f)
@@ -281,23 +283,44 @@ fun MandirAltarView(
     val standingLampHeight = standingLampWidth * standingLampAspect
     val oilWicks = remember(oilPoint, standingLampWidth, standingLampHeight, selection["lamp"]) {
         when (selection["lamp"]) {
-            "brass", "peacock" -> listOf(
-                TemplePoint(oilPoint.x - standingLampWidth * .44f, oilPoint.y - standingLampHeight * .77f),
-                TemplePoint(oilPoint.x - standingLampWidth * .15f, oilPoint.y - standingLampHeight * .73f),
-                TemplePoint(oilPoint.x - standingLampWidth * .14f, oilPoint.y - standingLampHeight * .81f),
-                TemplePoint(oilPoint.x + standingLampWidth * .41f, oilPoint.y - standingLampHeight * .80f),
-                TemplePoint(oilPoint.x + standingLampWidth * .39f, oilPoint.y - standingLampHeight * .74f)
+            "brass" -> listOf(
+                // Back wicks first, front wicks last for crisp 3D flame layering above the open brass bowl
+                TemplePoint(oilPoint.x - standingLampWidth * .145f, oilPoint.y - standingLampHeight * .973f),
+                TemplePoint(oilPoint.x + standingLampWidth * .394f, oilPoint.y - standingLampHeight * .962f),
+                TemplePoint(oilPoint.x - standingLampWidth * .439f, oilPoint.y - standingLampHeight * .931f),
+                TemplePoint(oilPoint.x - standingLampWidth * .145f, oilPoint.y - standingLampHeight * .902f),
+                TemplePoint(oilPoint.x + standingLampWidth * .373f, oilPoint.y - standingLampHeight * .908f)
+            )
+            "peacock" -> listOf(
+                TemplePoint(oilPoint.x - standingLampWidth * .109f, oilPoint.y - standingLampHeight * .967f),
+                TemplePoint(oilPoint.x + standingLampWidth * .401f, oilPoint.y - standingLampHeight * .974f),
+                TemplePoint(oilPoint.x - standingLampWidth * .442f, oilPoint.y - standingLampHeight * .945f),
+                TemplePoint(oilPoint.x - standingLampWidth * .142f, oilPoint.y - standingLampHeight * .906f),
+                TemplePoint(oilPoint.x + standingLampWidth * .385f, oilPoint.y - standingLampHeight * .919f)
             )
             else -> listOf(
-                TemplePoint(oilPoint.x, oilPoint.y - standingLampHeight * .80f)
+                TemplePoint(oilPoint.x + standingLampWidth * .006f, oilPoint.y - standingLampHeight * .968f)
             )
         }
     }
 
+    val centerFloorOccupied = session.prasadOffered || prasadRunning ||
+        (session.aartiComplete && !aartiRunning && OccasionAartiAnimation.isEligible(selection, activeOccasion))
+    val targetWaterLotaX = if (centerFloorOccupied) {
+        TempleSceneLayout.waterLotaWithCenterOccupied.x
+    } else {
+        TempleSceneLayout.waterLota.x
+    }
+    val animatedWaterLotaX by animateFloatAsState(
+        targetValue = targetWaterLotaX,
+        animationSpec = spring(dampingRatio = 0.88f, stiffness = 220f),
+        label = "Water lota harmonized position"
+    )
+    val waterLotaPoint = TemplePoint(animatedWaterLotaX, TempleSceneLayout.waterLota.y)
     val waterLotaAspect = copperLotaBitmap.height.toFloat() / copperLotaBitmap.width.toFloat().coerceAtLeast(1f)
     val waterLotaWidth = TempleSceneLayout.WATER_LOTA_WIDTH
     val waterLotaHeight = waterLotaWidth * waterLotaAspect
-    val waterLotaRestCenter = TemplePoint(TempleSceneLayout.waterLota.x, TempleSceneLayout.waterLota.y - waterLotaHeight / 2f)
+    val waterLotaRestCenter = TemplePoint(waterLotaPoint.x, waterLotaPoint.y - waterLotaHeight / 2f)
 
     val altarActive = interactionsEnabled && !aartiRunning
     val allEnabled = altarActive
@@ -312,23 +335,19 @@ fun MandirAltarView(
     val aartiActive = interactionsEnabled && !aartiRunning
     val bellEnabled = altarActive && !bellRunning
 
-    val wiltFilter = remember(flowerWitherFactor) {
-        if (flowerWitherFactor <= 0.01f) null
-        else {
-            val sat = (1f - 0.65f * flowerWitherFactor).coerceIn(0.2f, 1f)
-            val darken = 1f - 0.28f * flowerWitherFactor
-            val m = ColorMatrix().apply { setToSaturation(sat) }
-            val scaleM = ColorMatrix(
+    val standingLampBrassHarmonyFilter = remember {
+        // Harmonize the standing oil lamp toward warm antique temple brass (#D8AF52 / #C5A059)
+        // so dhoop, lota, standing diya, bell, and puja thali share one cohesive metallic tone.
+        ColorFilter.colorMatrix(
+            ColorMatrix(
                 floatArrayOf(
-                    darken, 0f, 0f, 0f, 0f,
-                    0f, darken * 0.95f, 0f, 0f, 0f,
-                    0f, 0f, darken * 0.82f, 0f, 0f,
+                    1.04f, 0.01f, 0.00f, 0f, -2f,
+                    0.01f, 0.99f, 0.00f, 0f, -3f,
+                    0.00f, 0.00f, 0.84f, 0f, -4f,
                     0f, 0f, 0f, 1f, 0f
                 )
             )
-            m.timesAssign(scaleM)
-            ColorFilter.colorMatrix(m)
-        }
+        )
     }
 
     // Interactive 3D Hand-Held Aarti state (devotee can touch & drag to wave the 3D Aarti lamp around the deities)
@@ -524,14 +543,18 @@ fun MandirAltarView(
             DeityHalosOverlay(heads = idolPlacement.heads)
         }
 
-        // 3D Volumetric Garbhagriha Aura & Sacred Light Rays behind Deity Idols during Aarti / Lit Sanctum
-        if (showModels && (aartiRunning || mainDiyaLit || session.aartiLit)) {
+        // 3D Volumetric Garbhagriha Aura & Sacred Light Rays behind Deity Idols
+        if (showModels) {
             Canvas(Modifier.fillMaxSize()) {
                 val u = viewport.imageWidth
-                val depthBoost = if (aartiRunning) (0.75f + 0.35f * (1f - aartiZDepth * 0.5f)) else 0.42f
+                val depthBoost = when {
+                    aartiRunning -> 0.78f + 0.34f * (1f - aartiZDepth * 0.5f)
+                    mainDiyaLit || session.aartiLit -> 0.46f
+                    else -> 0.24f
+                }
                 idolPlacement.heads.forEachIndexed { idx, head ->
                     val hp = viewport.pixel(TemplePoint(head.x, head.y + 0.04f))
-                    val auraRadius = u * (if (single) 0.32f else 0.24f) * (if (aartiRunning) 1.12f else 0.92f)
+                    val auraRadius = u * (if (single) 0.34f else 0.25f) * (if (aartiRunning) 1.12f else 0.94f)
                     drawCircle(
                         brush = Brush.radialGradient(
                             listOf(
@@ -580,6 +603,49 @@ fun MandirAltarView(
         }
         val idolWaterSurface = remember(idolAssetPath) {
             AssetImageCache.idolWaterSurface(context, idolAssetPath)
+        }
+        // Soft ambient-occlusion grounding shadows directly under each aasan-free deity on the temple surface
+        val idolContactSpans = remember(idolPlacement, idolWaterSurface) {
+            idolPlacement.heads.indices.map { deityIdx ->
+                val (minU, maxU) = AbhishekWaterPhysics.deityDomainU(idolPlacement, deityIdx)
+                val crownU = ((idolPlacement.crowns[deityIdx].x - idolPlacement.left) / idolPlacement.width)
+                    .coerceIn(minU, maxU)
+                val (leftU, rightU) = idolWaterSurface.pedestalSpan(crownU, minU, maxU)
+                val worldLeft = idolPlacement.left + leftU * idolPlacement.width
+                val worldRight = idolPlacement.left + rightU * idolPlacement.width
+                ((worldLeft + worldRight) * 0.5f) to (worldRight - worldLeft).coerceAtLeast(0.08f)
+            }
+        }
+        Canvas(
+            Modifier.fillMaxSize().graphicsLayer {
+                rotationX = sanctumPitchX * 0.78f
+                rotationY = sanctumYawY * 0.85f
+                translationX = -sanctumRelX * parallaxPx * 0.16f
+                translationY = -sanctumRelY * parallaxPx * 0.10f
+                cameraDistance = 20f * density.density
+                transformOrigin = TransformOrigin(0.5f, 0.75f)
+            }
+        ) {
+            val u = viewport.imageWidth
+            fun drawIdolShadow(cx: Float, cy: Float, width: Float, height: Float, intensity: Float) {
+                val p = viewport.pixel(TemplePoint(cx, cy))
+                val center = Offset(p.x, p.y)
+                repeat(8) { i ->
+                    val scale = 1f - i * .09f
+                    val w = u * width * scale
+                    val h = u * height * scale
+                    drawOval(
+                        Color(0xFF281508).copy(alpha = .034f * intensity),
+                        center - Offset(w / 2f, h / 2f),
+                        CanvasSize(w, h)
+                    )
+                }
+            }
+            idolContactSpans.forEach { (cx, spanW) ->
+                // Wide soft surface occlusion + tight grounded contact crease on the temple slab
+                drawIdolShadow(cx, idolPlacement.bottom + .002f, spanW * 1.05f, .028f, 1.15f)
+                drawIdolShadow(cx, idolPlacement.bottom + .001f, spanW * 0.90f, .012f, 1.65f)
+            }
         }
         val idolPoint = viewport.pixel(TemplePoint(idolPlacement.left, idolPlacement.top))
         // Plane 3 (Sacred Deity Idols, z = 0.0): 3D perspective & subtle depth parallax
@@ -692,12 +758,33 @@ fun MandirAltarView(
                     )
                 }
             }
-            shadow(incensePoint, .115f, .030f, 1.05f)
-            shadow(oilPoint, .14f, .034f, 1.15f)
-            shadow(TempleSceneLayout.waterLota.copy(y = TempleSceneLayout.waterLota.y - .002f), .105f, .028f, 1.05f * (1f - waterTravel))
+            shadow(incensePoint, incenseWidth * 1.18f, .028f, 1.08f)
+            shadow(oilPoint, standingLampWidth * 1.35f, .032f, 1.18f)
+            shadow(waterLotaPoint.copy(y = waterLotaPoint.y - .002f), waterLotaWidth * 1.14f, .026f, 1.08f * (1f - waterTravel))
             shadow(TempleSceneLayout.plate.copy(y = TempleSceneLayout.plate.y + .028f), .52f, .33f, 1.35f)
-            shadow(TempleSceneLayout.bell.copy(y = TempleSceneLayout.bell.y + .108f), .115f, .038f, 1.10f * (1f - .6f * bellLift))
-            shadow(TempleSceneLayout.aartiRest.copy(y = TempleSceneLayout.aartiRest.y + .035f), .155f, .052f, 1.10f * (1f - aartiLift))
+            shadow(TempleSceneLayout.bell.copy(y = TempleSceneLayout.bell.y + .104f), .110f, .036f, 1.10f * (1f - .6f * bellLift))
+            shadow(TempleSceneLayout.aartiRest.copy(y = TempleSceneLayout.aartiRest.y + .035f), .150f, .050f, 1.10f * (1f - aartiLift))
+            // Warm honey-amber floor reflection beneath the lit standing diya
+            if (showModels && mainDiyaLit) {
+                val dp = viewport.pixel(oilPoint)
+                val u = viewport.imageWidth
+                val glowRx = u * 0.135f
+                val glowRy = glowRx * 0.44f
+                drawOval(
+                    brush = Brush.radialGradient(
+                        listOf(
+                            Color(0x36FF9E2C),
+                            Color(0x1AD8AF52),
+                            Color.Transparent
+                        ),
+                        center = Offset(dp.x, dp.y),
+                        radius = glowRx
+                    ),
+                    topLeft = Offset(dp.x - glowRx, dp.y - glowRy),
+                    size = CanvasSize(glowRx * 2f, glowRy * 2f),
+                    blendMode = BlendMode.Screen
+                )
+            }
             // Dynamic 3D Floor Shadow cast by the orbiting 3D Aarti Lamp on the altar marble
             if (aartiRunning) {
                 val floorY = (TempleSceneLayout.aartiRest.y + 0.025f + 0.035f * aartiZDepth).coerceIn(0.72f, 0.94f)
@@ -746,21 +833,24 @@ fun MandirAltarView(
                 widthFraction = standingLampWidth,
                 viewport = viewport,
                 density = density,
-                bottomAligned = true
+                bottomAligned = true,
+                colorFilter = standingLampBrassHarmonyFilter
             )
 
-            // 2. Offered 2D flowers arranged at the deities' lotus feet
+            // 2. Offered 2D flowers arranged at the deities' lotus feet (real weathered flower art once withered)
             val visibleOfferings = remember(session.offeredFlowers, selection.deityCount) {
                 (0 until selection.deityCount).flatMap { deity ->
                     session.offeredFlowers.filter { it.deity == deity }.takeLast(TempleSceneLayout.OFFERED_FLOWER_SLOTS)
                 }
             }
-            val flowerSweepFade = (1f - cleaningProgress * 1.25f).coerceIn(0f, 1f)
+            val isWithered = flowerWitherFactor > 0f
             visibleOfferings.forEachIndexed { idx, offering ->
-                val bmp = flowerBitmapForSlot(offering.flowerIndex, onPlate = false)
+                val freshPath = offering.flowerPath ?: flowerPathForSlot(offering.flowerIndex)
+                val displayPath = if (isWithered) FlowerAssets.weatheredPath(freshPath) else freshPath
+                val bmp = flowerBitmapForPath(displayPath)
                 val baseSize = TempleSceneLayout.offeredFlowerSize(offering.flowerIndex) * .68f
-                val wiltScale = 1f - .20f * flowerWitherFactor
-                // Staggered gentle sweep-off as the temple is cleaned
+                val wiltScale = if (isWithered) 1f - .08f * flowerWitherFactor else 1f
+                // Staggered gentle sweep-off as withered flowers are cleared
                 val stagger = (idx % 6) * 0.08f
                 val itemSweep = ((cleaningProgress - stagger) / 0.55f).coerceIn(0f, 1f)
                 val itemAlpha = (1f - itemSweep).coerceIn(0f, 1f)
@@ -780,18 +870,16 @@ fun MandirAltarView(
                         fitLongestSide = true,
                         rotationZ = offering.rotation * .25f + itemSweep * 28f,
                         scale = wiltScale * (1f - 0.35f * itemSweep),
-                        alpha = itemAlpha,
-                        colorFilter = wiltFilter
+                        alpha = itemAlpha
                     )
                 }
             }
-            OfferedFlowerAgingOverlay(viewport, flowerWitherFactor, session.offeredFlowers, alphaScale = flowerSweepFade)
 
-            // 2b. Sacred Copper Water Kalash / Lota resting on the altar floor when not pouring
+            // 2b. Sacred Temple Brass Water Kalash / Lota resting on the altar floor when not pouring
             if (bathTarget == null) {
                 SpriteLayer(
                     bitmap = copperLotaBitmap,
-                    center = TempleSceneLayout.waterLota,
+                    center = waterLotaPoint,
                     widthFraction = waterLotaWidth,
                     viewport = viewport,
                     density = density,
@@ -852,15 +940,16 @@ fun MandirAltarView(
                 )
             }
 
-            // 6. Lush 2D Flower Cluster along the left & lower-left arc of the Puja Thali
+            // 6. Lush 2D Mixed Flower Cluster along the left & lower-left arc of the Puja Thali
             if (showPlateOfferings && plateOfferingsReveal > 0.01f) {
                 repeat(TempleSceneLayout.FLOWER_COUNT) { i ->
                     val itemReveal = ((plateOfferingsReveal - i * 0.025f) / 0.75f).coerceIn(0f, 1f)
                     if (itemReveal > 0.01f) {
-                        val bmp = flowerBitmapForSlot(i, onPlate = true)
+                        val path = flowerPathForSlot(i)
+                        val bmp = flowerBitmapForPath(path)
                         val basePoint = TempleSceneLayout.plateFlower(i)
                         val point = TemplePoint(basePoint.x, basePoint.y - (1f - itemReveal) * 0.018f)
-                        val isCrowningHibiscus = i == 9 && "original" in selection.flowerIds
+                        val isCrowningHibiscus = i == TempleSceneLayout.FLOWER_COUNT - 1 && path == FlowerAssets.HIBISCUS_RED
                         val sizeFraction = if (isCrowningHibiscus) {
                             .102f
                         } else {
@@ -1030,8 +1119,9 @@ fun MandirAltarView(
                     val progress = flight.progress.value
                     val start = TempleSceneLayout.plateFlower(flight.offering.flowerIndex)
                     val point = TempleSceneLayout.flowerFlight(start, flight.offering.position, progress)
-                    val bmp = flowerBitmapForSlot(flight.offering.flowerIndex, onPlate = false)
-                    val startAngle = plateFlowerAngles[flight.offering.flowerIndex]
+                    val path = flight.offering.flowerPath ?: flowerPathForSlot(flight.offering.flowerIndex)
+                    val bmp = flowerBitmapForPath(path)
+                    val startAngle = plateFlowerAngles[Math.floorMod(flight.offering.flowerIndex, plateFlowerAngles.size)]
                     val currentAngle = startAngle + (flight.offering.rotation * .25f - startAngle) * progress
                     val flightScale = 1f + .18f * sin(PI.toFloat() * progress)
                     SpriteLayer(
@@ -1212,7 +1302,7 @@ fun MandirAltarView(
             }
         }
 
-        ShrineAgingOverlay(viewport, dustLevel, cobwebLevel, space = idolPlacement.space, idol = idolPlacement, cleaned = cleanedAreas)
+        CleaningShimmerOverlay(viewport, cleaned = cleanedAreas)
         if (GaneshMouseAnimation.isEligible(selection)) GaneshMouseOverlay(
             placement = idolPlacement, selection = selection,
             offered = session.prasadOffered && !prasadRunning,
@@ -1340,8 +1430,8 @@ fun MandirAltarView(
         } else Modifier
         Box(
             target(
-                TemplePoint(TempleSceneLayout.waterLota.x - .065f, TempleSceneLayout.waterLota.y - waterLotaHeight - .015f),
-                .13f,
+                TemplePoint(waterLotaPoint.x - .062f, waterLotaPoint.y - waterLotaHeight - .015f),
+                .124f,
                 waterLotaHeight + .03f
             )
                 .zIndex(12f)

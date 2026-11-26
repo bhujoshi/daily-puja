@@ -198,7 +198,6 @@ document.addEventListener('DOMContentLoaded', () => {
   // 6. Temporal Aging Engine Simulator Slider
   const agingSlider = document.getElementById('agingSlider');
   const agingTimeDisplay = document.getElementById('agingTimeDisplay');
-  const dustLevelDisplay = document.getElementById('dustLevelDisplay');
   const flowerStatusDisplay = document.getElementById('flowerStatusDisplay');
   const agingStatusDot = document.getElementById('agingStatusDot');
   const templeStateImg = document.getElementById('templeStateImg');
@@ -208,24 +207,17 @@ document.addEventListener('DOMContentLoaded', () => {
       const hours = parseInt(e.target.value, 10);
       agingTimeDisplay.textContent = `${hours} Hours`;
 
-      // Dust calculation: min(1.0, (hours - 14)/72)
-      let dust = 0;
-      if (hours > 14) {
-        dust = Math.min(1.0, (hours - 14) / 72);
-      }
-      dustLevelDisplay.textContent = `${Math.round(dust * 100)}%`;
-
-      // Flower calculation
+      // Flower withering calculation (6-hour freshness cycle, no daily dirt)
       let flowerText = 'Fresh & Fragrant (ताज़े पुष्प)';
-      if (hours > 12 && hours <= 24) {
-        flowerText = 'Fading / Nirmalya (कुम्हलाए पुष्प)';
+      if (hours >= 6 && hours <= 24) {
+        flowerText = 'Weathered / Nirmalya (मुरझाए पुष्प)';
       } else if (hours > 24) {
-        flowerText = 'Wilted / Dried (निर्माल्य विसर्जन आवश्यक)';
+        flowerText = 'Dried Weathered Nirmalya (निर्माल्य विसर्जन आवश्यक)';
       }
       flowerStatusDisplay.textContent = flowerText;
 
       // Update State Image & Dots
-      if (hours <= 12) {
+      if (hours < 6) {
         if (templeStateImg) templeStateImg.src = 'assets/mandir-aarti-facing-idols.png';
         if (agingStatusDot) {
           agingStatusDot.style.background = '#4CAF50';

@@ -62,22 +62,36 @@ fun RitualFlamesOverlay(
             val base=Offset(pixel.x,pixel.y)
             val t=seconds+phase
             val height=unit*.048f*scale*(1f+flicker*(.065f*sin(t*11f)+.028f*sin(t*23f)))
-            val width=unit*.0084f*scale
+            val width=unit*.0094f*scale
             val bend=width*flicker*(.32f*sin(t*7f)+.15f*sin(t*17f)) + unit * motionBendFactor * scale
-            val glowCenter=base-Offset(bend*.25f,height*.38f)
+            val glowCenter=base-Offset(bend*.25f,height*.42f)
 
-            // 4-Stop Sacred Diya Ambient Halo: rgba(255, 158, 44, 0.27) -> Transparent
+            // Soft warm ambient halo visible on both light marble and dark Garbhagriha sanctums
             drawCircle(
                 Brush.radialGradient(
                     listOf(
-                        Color(0x45FF9E2C),
-                        Color(0x1DFF6D00),
+                        Color(0x28FF9E2C),
+                        Color(0x10FF6D00),
                         Color.Transparent
                     ),
                     glowCenter,
-                    height*1.38f
+                    height*1.12f
                 ),
-                height*1.38f,
+                height*1.12f,
+                glowCenter
+            )
+            // 4-Stop Sacred Diya Luminous Bloom: rgba(255, 158, 44, 0.27) -> Transparent
+            drawCircle(
+                Brush.radialGradient(
+                    listOf(
+                        Color(0x42FF9E2C),
+                        Color(0x1AFF6D00),
+                        Color.Transparent
+                    ),
+                    glowCenter,
+                    height*1.20f
+                ),
+                height*1.20f,
                 glowCenter,
                 blendMode = BlendMode.Screen
             )
@@ -129,40 +143,40 @@ fun RitualFlamesOverlay(
             }
 
             fun tongue(w: Float,h: Float,b: Float): Path = Path().apply {
-                moveTo(base.x,base.y)
-                cubicTo(base.x-w*1.32f,base.y-h*.12f,base.x-w,base.y-h*.49f,base.x+b,base.y-h)
-                cubicTo(base.x+b+w*.10f,base.y-h*.66f,base.x+w*1.72f,base.y-h*.20f,base.x,base.y)
+                moveTo(base.x,base.y+h*.04f)
+                cubicTo(base.x-w*1.36f,base.y-h*.14f,base.x-w*.96f,base.y-h*.56f,base.x+b,base.y-h)
+                cubicTo(base.x+b+w*.96f,base.y-h*.56f,base.x+w*1.36f,base.y-h*.14f,base.x,base.y+h*.04f)
                 close()
             }
-            // Outer Mantle (#FF6D00 Deep Saffron) -> Inner Body (#FFC107 Pure Marigold)
+            // Outer Mantle (#FF6D00 Deep Saffron -> #FFC107 Honey Amber), crisp all the way to the tapered tip
             drawPath(
                 tongue(width,height,bend),
                 Brush.verticalGradient(
                     listOf(
-                        Color(0x00FF6D00),
-                        Color(0xE6FF6D00),
+                        Color(0xCCFF6D00),
+                        Color(0xF5FF8F00),
                         Color(0xFFFFC107),
-                        Color(0xC8FF9E2C)
+                        Color(0xEBFFB300)
                     ),
                     base.y-height,
-                    base.y
+                    base.y+height*.04f
                 )
             )
             // Flame Core (#FFFDF8 Karpura Ivory -> #FFF4CC Warm Ivory)
             drawPath(
-                tongue(width*.58f,height*.79f,bend*.65f),
+                tongue(width*.56f,height*.78f,bend*.65f),
                 Brush.verticalGradient(
                     listOf(
-                        Color(0x66FFF4CC),
+                        Color(0xEBFFF4CC),
                         Color(0xFFFFF8E1),
                         Color(0xFFFFFDF8)
                     ),
-                    base.y-height*.79f,
+                    base.y-height*.78f,
                     base.y
                 )
             )
-            drawOval(Color(0xAA689AF0),base-Offset(width*.35f,height*.10f),androidx.compose.ui.geometry.Size(width*.7f,height*.12f))
-            drawLine(Color(0xFF482819),base+Offset(0f,unit*.004f),base-Offset(0f,unit*.004f),unit*.0025f*scale.coerceIn(0.8f, 1.3f),StrokeCap.Round)
+            drawOval(Color(0xB0689AF0),base-Offset(width*.36f,height*.10f),androidx.compose.ui.geometry.Size(width*.72f,height*.13f))
+            drawLine(Color(0xFF482819),base+Offset(0f,unit*.0038f),base-Offset(0f,unit*.0032f),unit*.0024f*scale.coerceIn(0.75f, 1.3f),StrokeCap.Round)
         }
         fun incenseSmoke(point: TemplePoint, index: Int, isCone: Boolean) {
             val pixel = viewport.pixel(point)
@@ -212,12 +226,13 @@ fun RitualFlamesOverlay(
         if(oilLit) {
             if(oilWicks.size > 1) {
                 oilWicks.forEachIndexed { index, wickPoint ->
-                    val spoutScale = if(index == 1 || index == 2) .82f else .92f
-                    flame(wickPoint, index * .67f, scale = spoutScale, flicker = .55f)
+                    // Back wicks (0, 1) slightly gentler; outer/front wicks (2, 3, 4) crisp & distinct
+                    val spoutScale = if(index <= 1) .72f else .78f
+                    flame(wickPoint, index * .67f, scale = spoutScale, flicker = .50f)
                 }
             } else {
-                val singleWick = oilWicks.firstOrNull() ?: oilWick ?: TemplePoint(oilPoint.x, oilPoint.y - (if(brass) .125f else .11f))
-                flame(singleWick, 0f, scale = 1.08f)
+                val singleWick = oilWicks.firstOrNull() ?: oilWick ?: TemplePoint(oilPoint.x, oilPoint.y - (if(brass) .175f else .175f))
+                flame(singleWick, 0f, scale = 1.12f)
             }
         }
         if(incenseLit) {

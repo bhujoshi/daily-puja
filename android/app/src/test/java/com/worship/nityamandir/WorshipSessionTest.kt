@@ -76,9 +76,15 @@ class WorshipSessionTest {
     @Test fun waterLotaRestsClearOnAltarAndReturnsSmoothlyAfterAbhishek() {
         val rest = TemplePoint(TempleSceneLayout.waterLota.x, TempleSceneLayout.waterLota.y - .06f)
         val pour = TemplePoint(.40f, .25f)
-        // Rests between center prasad floor and right oil lamp, clear above the thali rim.
-        assertTrue(TempleSceneLayout.waterLota.x > TempleSceneLayout.prasadFloor.x + .09f)
-        assertTrue(TempleSceneLayout.waterLota.x < ShrineSpace.forId("marble").lamp.x - .09f)
+        // Rests centered in equal harmony between dhoop and main diya, clear above the thali rim.
+        val marbleSpace = ShrineSpace.forId("marble")
+        assertEquals(
+            TempleSceneLayout.waterLota.x - marbleSpace.incense.x,
+            marbleSpace.lamp.x - TempleSceneLayout.waterLota.x,
+            .001f
+        )
+        assertTrue(TempleSceneLayout.waterLotaWithCenterOccupied.x > TempleSceneLayout.prasadFloor.x + .09f)
+        assertTrue(TempleSceneLayout.waterLotaWithCenterOccupied.x < marbleSpace.lamp.x - .09f)
         assertTrue(TempleSceneLayout.waterLota.y < TempleSceneLayout.plate.y - .20f)
         assertEquals(rest, TempleSceneLayout.waterLotaPosition(rest, pour, 0f))
         assertEquals(rest, TempleSceneLayout.waterLotaPosition(rest, pour, 1f))

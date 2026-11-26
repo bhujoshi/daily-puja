@@ -342,7 +342,7 @@ fun ShrineCustomizer(account:DevotionAccount,current:ShrineSelection,hindi:Boole
             val previewOccasionEligible = OccasionAartiAnimation.isEligible(draft, activeOccasion)
             key(draft) {MandirAltarView(
                 session=WorshipSession(deityCount=draft.deityCount, lit=previewOccasionEligible, aartiComplete=previewOccasionEligible),
-                dustLevel=0f,flowerWitherFactor=0f,bathTarget=null,bathProgress=0f,
+                flowerWitherFactor=0f,bathTarget=null,bathProgress=0f,
                 flowerFlights=emptyList(),aartiRunning=false,aartiProgress=0f,onDeityClick={},onDiyaClick={},onBellClick={},
                 bellRunning=false,bellProgress=0f,conchRunning=false,conchProgress=0f,prasadRunning=false,prasadProgress=0f,
                 onFlowerClick={},onConchClick={},onAartiClick={},selection=draft,activeOccasion=activeOccasion)}

@@ -7,9 +7,23 @@ import (
 	"github.com/worship/nityamandir/backend/internal/model"
 )
 
-// CalculateAging computes the mathematical dust accumulation and flower withering factors.
+// CalculateAging computes flower withering after 6 hours without daily dirt accumulation.
 func CalculateAging(lastWorshipTime, lastCleanedTime *time.Time, currentTime time.Time) model.AgingMetrics {
-	if lastWorshipTime == nil {
+	var reference *time.Time
+	switch {
+	case lastWorshipTime != nil && lastCleanedTime != nil:
+		if lastCleanedTime.After(*lastWorshipTime) {
+			reference = lastCleanedTime
+		} else {
+			reference = lastWorshipTime
+		}
+	case lastWorshipTime != nil:
+		reference = lastWorshipTime
+	case lastCleanedTime != nil:
+		reference = lastCleanedTime
+	}
+
+	if reference == nil {
 		// New temple setup: pristine, ready for first worship
 		return model.AgingMetrics{
 			ElapsedHours:       0.0,
@@ -20,53 +34,32 @@ func CalculateAging(lastWorshipTime, lastCleanedTime *time.Time, currentTime tim
 		}
 	}
 
-	elapsed := currentTime.Sub(*lastWorshipTime)
+	elapsed := currentTime.Sub(*reference)
 	if elapsed < 0 {
 		elapsed = 0
 	}
 	elapsedHours := elapsed.Hours()
 
-	// Calculate Dust Level
-	var dustLevel float64
-	// If the mandir was cleaned more recently than last worship, use that for dust
-	cleanElapsedHours := elapsedHours
-	if lastCleanedTime != nil && lastCleanedTime.After(*lastWorshipTime) {
-		cleanElapsed := currentTime.Sub(*lastCleanedTime)
-		if cleanElapsed < 0 {
-			cleanElapsed = 0
-		}
-		cleanElapsedHours = cleanElapsed.Hours()
-	}
-
-	if cleanElapsedHours > 14.0 {
-		dustLevel = math.Min(1.0, (cleanElapsedHours-14.0)/72.0)
-	}
-
-	// Calculate Flower Withering Factor
+	// Daily dirt accumulation has been removed; only offered flowers wither after 6 hours.
+	const witherHours = 6.0
 	var flowerWither float64
-	if elapsedHours > 12.0 {
-		flowerWither = math.Min(1.0, (elapsedHours-12.0)/24.0)
+	if elapsedHours >= witherHours {
+		hoursPastWither := elapsedHours - witherHours
+		flowerWither = 0.55 + 0.45*(1.0-math.Exp(-hoursPastWither/18.0))
 	}
 
-	// Needs cleaning flag
-	needsCleaning := elapsedHours >= 14.0 || dustLevel > 0.05 || flowerWither > 0.1
+	needsCleaning := elapsedHours >= witherHours
 
-	// Generate descriptive status
 	var status string
-	switch {
-	case elapsedHours < 12.0:
-		status = "मंदिर प्रकाशमान एवं पावन है। (Temple is glowing and sacred.)"
-	case elapsedHours < 24.0:
-		status = "कल के फूल निर्माल्य हो रहे हैं। पूजा से पूर्व सफाई करें। (Yesterday's flowers have withered. Morning cleaning required.)"
-	case elapsedHours < 72.0:
-		status = "मंदिर में धूल व निर्माल्य एकत्र हो गया है। कृपा कर मंदिर स्वच्छ करें। (Dust and nirmalya accumulated. Please clean the temple.)"
-	default:
-		status = "मंदिर अत्यधिक जीर्ण व धूल-धूसरित हो गया है। संपूर्ण शुद्धि आवश्यक है। (Temple is heavily neglected and dusty. Deep cleaning required.)"
+	if !needsCleaning {
+		status = "मंदिर प्रकाशमान एवं पावन है। (Temple is fresh and sacred.)"
+	} else {
+		status = "चढ़ाए हुए फूल मुरझा गए हैं। पूजा से पहले उन्हें हटाएँ। (Offered flowers have withered. Clear them before worship.)"
 	}
 
 	return model.AgingMetrics{
 		ElapsedHours:       math.Round(elapsedHours*100) / 100,
-		DustLevel:          math.Round(dustLevel*1000) / 1000,
+		DustLevel:          0.0,
 		FlowerWitherFactor: math.Round(flowerWither*1000) / 1000,
 		NeedsCleaning:      needsCleaning,
 		StatusDescription:  status,

@@ -29,12 +29,10 @@ data class Deity(
 
 data class AgingState(
     val elapsedHours: Float,
-    val dustLevel: Float,          // 0.0f to 1.0f
     val flowerWitherFactor: Float, // 0.0f to 1.0f
     val needsCleaning: Boolean,
     val statusHi: String,
-    val statusEn: String,
-    val cobwebLevel: Float = 0f
+    val statusEn: String
 )
 
 data class AartiLyric(

@@ -104,7 +104,7 @@ object OccasionAartiAnimation {
         val hasPermanentDeepmala = selection["shrine"] == "diwali"
 
         // 1. Floor Ashtadala Kamal Rangoli centered between altar base and prasad bowl
-        val rangoliCenterY = if (hasPermanentDeepmala) space.altarY + .115f
+        val rangoliCenterY = if (hasPermanentDeepmala) minOf(space.altarY + .115f, placement.prasadFloor.y - .085f)
             else (space.altarY + placement.prasadFloor.y) * 0.5f + 0.005f
         val rangoliCenter = TemplePoint(0.50f, rangoliCenterY)
         val innerBloom = smooth(interval(introSeconds, RANGOLI_START, RANGOLI_START + 1.2f))
@@ -125,8 +125,8 @@ object OccasionAartiAnimation {
         // 2. Sequential Deepmala Diyas:
         // Tier 0: 7 diyas along the altar step ledge, igniting from the center outward in pairs.
         // Keep the Diwali lamps in the clear central space below the flower offerings.
-        val ledgeSpanLeft = if (hasPermanentDeepmala) .39f else space.left + .02f
-        val ledgeSpanRight = if (hasPermanentDeepmala) .61f else space.right - .02f
+        val ledgeSpanLeft = if (hasPermanentDeepmala) .405f else space.left + .02f
+        val ledgeSpanRight = if (hasPermanentDeepmala) .595f else space.right - .02f
         val altarDiyas = (0 until ALTAR_DIYA_COUNT).map { i ->
             val fraction = i.toFloat() / (ALTAR_DIYA_COUNT - 1).toFloat()
             val x = ledgeSpanLeft + (ledgeSpanRight - ledgeSpanLeft) * fraction

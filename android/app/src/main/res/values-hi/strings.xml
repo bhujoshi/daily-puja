@@ -12,14 +12,13 @@
     <string name="snan_mantra_text">गङ्गे च यमुने चैव गोदावरि सरस्वति। नर्मदे सिन्धु कावेरि जलेऽस्मिन् संनिधिं कुरु॥</string>
 
     <!-- Cleaning -->
-    <string name="cleaning_title">मंदिर शुद्धि एवं सफाई</string>
-    <string name="cleaning_status_dusty">मंदिर में धूल एकत्रित हो गई है एवं पुष्प निर्माल्य हो चुके हैं।</string>
-    <string name="cleaning_step_flowers">1. बासी पुष्पों को उठाकर निर्माल्य पात्र में रखें</string>
-    <string name="cleaning_step_wipe">2. गीले वस्त्र से मंदिर की चौकी को पोंछें</string>
-    <string name="cleaning_step_diya">3. दीपक को धोकर स्वच्छ करें</string>
+    <string name="cleaning_title">मंदिर शुद्धि एवं निर्माल्य विसर्जन</string>
+    <string name="cleaning_status_withered">चढ़ाए हुए पुष्प मुरझाकर निर्माल्य हो चुके हैं।</string>
+    <string name="cleaning_step_flowers">1. मुरझाए पुष्पों को उठाकर निर्माल्य पात्र में रखें</string>
+    <string name="cleaning_step_diya">2. दीपक को स्वच्छ कर तैयार करें</string>
     <string name="cleaning_complete">मंदिर पूर्ण रूप से स्वच्छ व पावन हो चुका है।</string>
     <string name="nirmalya_patra">निर्माल्य पात्र (विसर्जन हेतु)</string>
-    <string name="action_clean">सफाई करें</string>
+    <string name="action_clean">निर्माल्य हटाएँ</string>
 
     <!-- Deities -->
     <string name="deity_ganesh">भगवान श्री गणेश</string>

@@ -278,6 +278,7 @@ fun MandirHomeScreen(modifier:Modifier=Modifier) {
         while(isActive) {now=System.currentTimeMillis()+timeOffset;delay(30000)}
     }
     val aging=AgingEngine.calculateAging(last,clean,now)
+    val needsCleaning=aging.needsCleaning && session.offeredFlowers.isNotEmpty()
     var lastAartiDate by remember {mutableStateOf(prefs.getString(DailyDiyaState.KEY_LAST_AARTI_DATE,null))}
     var lastCoinAnimatedDate by remember {mutableStateOf(prefs.getString(DailyDiyaState.KEY_LAST_COIN_ANIM_DATE,null))}
     var menuHighlightDate by remember {mutableStateOf(prefs.getString(DailyDiyaState.KEY_MENU_HIGHLIGHT_DATE,null))}
@@ -289,13 +290,13 @@ fun MandirHomeScreen(modifier:Modifier=Modifier) {
     var rootTopLeft by remember {mutableStateOf(Offset.Zero)}
     var rootSize by remember {mutableStateOf(IntSize.Zero)}
     var menuButtonCenterInRoot by remember {mutableStateOf(Offset.Unspecified)}
-    val mainDiyaLitToday=DailyDiyaState.isMainDiyaLitForDay(lastAartiDate,currentLocalDate,aging.needsCleaning)
-    val menuHighlightPending=DailyDiyaState.isMenuHighlightPending(menuHighlightDate,currentLocalDate,aging.needsCleaning)
+    val mainDiyaLitToday=DailyDiyaState.isMainDiyaLitForDay(lastAartiDate,currentLocalDate,needsCleaning)
+    val menuHighlightPending=DailyDiyaState.isMenuHighlightPending(menuHighlightDate,currentLocalDate,needsCleaning)
     val menuHighlighted=menuHighlightPending && (!coinCollectionActive || coinHasArrived)
     val ritualBusy=bathTarget!=null || aartiRunning || bellRunning || conchRunning || prasadRunning
     val busy=ritualBusy || flowerFlights.isNotEmpty()
-    LaunchedEffect(aging.needsCleaning) {
-        if(aging.needsCleaning) {
+    LaunchedEffect(needsCleaning) {
+        if(needsCleaning) {
             coinCollectionActive=false
             coinHasArrived=false
             menuImpactPulse=0f
@@ -321,33 +322,35 @@ fun MandirHomeScreen(modifier:Modifier=Modifier) {
     var nextTilakDeity by remember(selection.deityCount) {mutableIntStateOf(0)}
     var nextFlowerDeity by remember(selection.deityCount) {mutableIntStateOf(0)}
     fun ringBell(source:String="altar") {
-        if(foreground && !aging.needsCleaning && !bellRunning && !aartiRunning) {
+        if(foreground && !needsCleaning && !bellRunning && !aartiRunning) {
             bellSource=source
             bellRunning=true
         }
     }
     fun soundConch(source:String="altar") {
-        if(foreground && !aging.needsCleaning && !conchRunning && !aartiRunning) {
+        if(foreground && !needsCleaning && !conchRunning && !aartiRunning) {
             analytics.logRitualConchBlown(source,session.step)
             conchRunning=true
         }
     }
     fun offerFlowerToDeity(deity:Int, index:Int, source:String="altar") {
-        if(aging.needsCleaning || !foreground || aartiRunning) return
+        if(needsCleaning || !foreground || aartiRunning) return
         analytics.logRitualFlowerOffered(deity,index,source,session.step)
         val currentCount=session.offeredFlowers.count {it.deity==deity}+flowerFlights.count {it.offering.deity==deity}
-        val flightOffering=FlowerOffering(index,deity,IdolPlacement(selection).offering(deity,currentCount))
+        val plateSlots=com.worship.nityamandir.data.FlowerAssets.plateFlowerSlots(selection,TempleSceneLayout.FLOWER_COUNT)
+        val flowerPath=plateSlots[Math.floorMod(index,plateSlots.size)]
+        val flightOffering=FlowerOffering(index,deity,IdolPlacement(selection).offering(deity,currentCount),flowerPath=flowerPath)
         flowerFlights.add(FlowerFlight(nextFlowerId++,flightOffering))
     }
     fun offerFlower(index:Int, source:String="altar") {
-        if(aging.needsCleaning || !foreground || aartiRunning) return
+        if(needsCleaning || !foreground || aartiRunning) return
         val covered=session.flowers+flowerFlights.map {it.offering.deity}
         val target=(0 until selection.deityCount).firstOrNull {it !in covered}
             ?: if(selection.deityCount>1) (nextFlowerDeity++)%selection.deityCount else 0
         offerFlowerToDeity(target, index, source)
     }
     fun light(source:String="altar") {
-        if(!aging.needsCleaning && !aartiRunning) {
+        if(!needsCleaning && !aartiRunning) {
             if(!session.lit) {
                 analytics.logRitualDiyaLit(source,session.step)
                 session=session.copy(lit=true)
@@ -356,7 +359,7 @@ fun MandirHomeScreen(modifier:Modifier=Modifier) {
         }
     }
     fun batheDeity(deity:Int?, source:String="altar") {
-        if(aging.needsCleaning || !foreground || bathTarget!=null || aartiRunning) return
+        if(needsCleaning || !foreground || bathTarget!=null || aartiRunning) return
         val target=deity?.takeIf {it in 0 until selection.deityCount}
             ?: (0 until selection.deityCount).firstOrNull {it !in session.bathed}
             ?: if(selection.deityCount>1) (nextBathDeity++)%selection.deityCount else 0
@@ -364,7 +367,7 @@ fun MandirHomeScreen(modifier:Modifier=Modifier) {
         bathTarget=target
     }
     fun applyTilak(deity:Int?=null, source:String="altar") {
-        if(aging.needsCleaning || !foreground || aartiRunning) return
+        if(needsCleaning || !foreground || aartiRunning) return
         val target=deity?.takeIf {it in 0 until selection.deityCount}
             ?: (0 until selection.deityCount).firstOrNull {it !in session.tilak}
             ?: if(selection.deityCount>1) (nextTilakDeity++)%selection.deityCount else 0
@@ -373,11 +376,11 @@ fun MandirHomeScreen(modifier:Modifier=Modifier) {
         audio.cue(com.worship.nityamandir.R.raw.flower_offering)
     }
     fun deityAction(deity:Int, source:String="altar") {
-        if(aging.needsCleaning || !foreground || aartiRunning) return
+        if(needsCleaning || !foreground || aartiRunning) return
         offerFlowerToDeity(deity,(0 until TempleSceneLayout.FLOWER_COUNT).random(),source)
     }
     fun startAarti(source:String="altar") {
-        if(!aging.needsCleaning && !aartiRunning) {
+        if(!needsCleaning && !aartiRunning) {
             bellRunning=false
             analytics.logRitualAartiStarted(source,session.step)
             session=session.copy(aartiLit=true)
@@ -397,14 +400,14 @@ fun MandirHomeScreen(modifier:Modifier=Modifier) {
                 audio.cue(com.worship.nityamandir.R.raw.flower_offering)
                 flight.progress.animateTo(1f,tween(1350,easing=LinearEasing))
                 val offering=flight.offering
-                session=session.offerFlower(offering.flowerIndex,offering.deity,offering.position,offering.rotation)
+                session=session.offerFlower(offering.flowerIndex,offering.deity,offering.position,offering.rotation,offering.flowerPath)
                 prefs.edit().putString(OfferedFlowerStorage.PREFS_KEY, OfferedFlowerStorage.encode(session.offeredFlowers)).apply()
                 flowerFlights.remove(flight)
             }
         }
     }
     fun offerPrasad(source:String="altar") {
-        if(foreground && !aging.needsCleaning && !prasadRunning && !aartiRunning) {
+        if(foreground && !needsCleaning && !prasadRunning && !aartiRunning) {
             analytics.logRitualPrasadOffered(source,session.step)
             session=session.copy(prasadOffered=false)
             prasadRunning=true
@@ -482,7 +485,7 @@ fun MandirHomeScreen(modifier:Modifier=Modifier) {
         }
     }
     LaunchedEffect(Unit) {
-        analytics.logTempleEntered(aging.needsCleaning,selection.deityCount,selection["shrine"],selection["idols"])
+        analytics.logTempleEntered(needsCleaning,selection.deityCount,selection["shrine"],selection["idols"])
         bhajan.preload()
     }
     LaunchedEffect(hindi,account.signedIn,selection["idols"]) {
@@ -491,7 +494,7 @@ fun MandirHomeScreen(modifier:Modifier=Modifier) {
     val homeScreenPair=when {
         customizer || mindfulnessScreen || musicSheet || devotionSheet -> null
         menu -> "navigation_drawer" to "MandirNavigationDrawer"
-        aging.needsCleaning -> "mandir_cleaning" to "MandirHomeScreen"
+        needsCleaning -> "mandir_cleaning" to "MandirHomeScreen"
         session.aartiComplete -> "mandir_puja_complete" to "MandirHomeScreen"
         else -> "mandir_sanctum" to "MandirHomeScreen"
     }
@@ -502,7 +505,7 @@ fun MandirHomeScreen(modifier:Modifier=Modifier) {
     }
     val cream=Color(0xFFFAF6EE)
     fun startTapCleaning() {
-        if(aging.needsCleaning && !cleaningSweep) {
+        if(needsCleaning && !cleaningSweep) {
             analytics.logTempleCleaningStarted("tap")
             cleaningSweep=true
         }
@@ -517,21 +520,21 @@ fun MandirHomeScreen(modifier:Modifier=Modifier) {
             }
     ) {
         if (!mindfulnessScreen) Box(Modifier.fillMaxSize()) {
-            if(!customizer) key(selection) { MandirAltarView(session,aging.dustLevel,aging.flowerWitherFactor*(1-wipe),
+            if(!customizer) key(selection) { MandirAltarView(session,if(needsCleaning) aging.flowerWitherFactor else 0f,
                 bathTarget,bath.value,flowerFlights.toList(),aartiRunning,aartiMotion,
                 onDeityClick={deityAction(it,"altar")},onDiyaClick={light("altar")},onBellClick={ringBell("altar")},
                 prasadRunning=prasadRunning,prasadProgress=prasad.value,
-                cobwebLevel=aging.cobwebLevel,cleanedAreas=cleanedAreas.toList(),
+                cleanedAreas=cleanedAreas.toList(),
                 bellRunning=bellRunning || aartiRunning,bellProgress=if(aartiRunning) aartiMotion else bell.value,conchRunning=conchRunning,conchProgress=conch.value,
                 onFlowerClick={offerFlower(it,"altar")},onConchClick={soundConch("altar")},onAartiClick={startAarti("altar")},onPrasadClick={offerPrasad("altar")},
                 onWaterClick={batheDeity(it,"altar")},onTilakClick={applyTilak(null,"altar")},selection=selection,
                 showModels=true,activeOccasion=activeOccasion,
-                interactionsEnabled=!aging.needsCleaning,
+                interactionsEnabled=!needsCleaning,
                 mainDiyaAlwaysLit=mainDiyaLitToday,
-                showPlateOfferings=!aging.needsCleaning,
+                showPlateOfferings=!needsCleaning,
                 plateOfferingsReveal=plateOfferingsReveal.value,
                 cleaningProgress=wipe) }
-            if(aging.needsCleaning) Box(
+            if(needsCleaning) Box(
                 Modifier
                     .matchParentSize()
                     .pointerInput(timeOffset,selection,cleaningSweep) {
@@ -935,11 +938,30 @@ fun MandirHomeScreen(modifier:Modifier=Modifier) {
                 if(BuildConfig.DEBUG) {
                     SacredDrawerCard(
                         title=tr("एक दिन आगे बढ़ाएँ (परीक्षण)","Pass a day (test)"),
-                        subtitle=tr("मंदिर की सफ़ाई अवस्था जाँचें","Test temple cleaning state"),
+                        subtitle=tr("मुरझाए फूलों व सफ़ाई अवस्था की जाँच करें","Test withered flowers & cleaning state"),
                         leadingIcon={Icon(Icons.Outlined.Schedule,null,tint=RitualGold,modifier=Modifier.size(22.dp))},
                         enabled=!busy,
                         onClick={
                             analytics.logDrawerItemSelected("debug_pass_day")
+                            if(session.offeredFlowers.isEmpty()) {
+                                val placement=IdolPlacement(selection)
+                                val plateSlots=com.worship.nityamandir.data.FlowerAssets.plateFlowerSlots(selection,TempleSceneLayout.FLOWER_COUNT)
+                                val sampleIndices=listOf(0,2,9,1,3,5)
+                                var updated=session
+                                for(deity in 0 until selection.deityCount) {
+                                    for(slot in 0 until 3) {
+                                        val flowerIdx=sampleIndices[(deity*3+slot)%sampleIndices.size]
+                                        updated=updated.offerFlower(
+                                            index=flowerIdx,
+                                            deity=deity,
+                                            position=placement.offering(deity,slot),
+                                            flowerPath=plateSlots[flowerIdx%plateSlots.size]
+                                        )
+                                    }
+                                }
+                                session=updated
+                                prefs.edit().putString(OfferedFlowerStorage.PREFS_KEY,OfferedFlowerStorage.encode(updated.offeredFlowers)).apply()
+                            }
                             timeOffset+=AgingEngine.DAY_MS
                             now=System.currentTimeMillis()+timeOffset
                             prefs.edit().putLong("agingOffset",timeOffset).apply()

@@ -9,16 +9,16 @@ class IdolPlacement(selection:ShrineSelection) {
     val space=ShrineSpace.forId(selection["shrine"])
     // True visible aspect ratios after stripping alpha < 24 edge noise (AssetImageCache.trimmedIdol)
     private val aspect=when(id) {
-        "ganesh_hanuman" -> 930f/940f
-        "original" -> 928f/914f
-        "radha_krishna" -> 650f/944f
-        "shiva" -> 725f/978f
-        "lakshmi" -> 726f/985f
-        "durga" -> 707f/968f
-        "ram_darbar" -> 723f/924f
-        "hanuman" -> 609f/969f
-        "shanidev" -> 687f/980f
-        else -> 723f/924f
+        "ganesh_hanuman" -> 927f/799f
+        "original" -> 923f/841f
+        "radha_krishna" -> 850f/1034f
+        "shiva" -> 675f/883f
+        "lakshmi" -> 726f/908f
+        "durga" -> 859f/1020f
+        "ram_darbar" -> 879f/987f
+        "hanuman" -> 608f/821f
+        "shanidev" -> 687f/893f
+        else -> 879f/987f
     }
     private val maxWidth=if(selection.deityCount==1) min(space.singleIdolWidth,space.idolWidth) else space.idolWidth
     private val maxHeight=min(space.idolHeight,space.altarY-space.bellCeilingY)
@@ -28,31 +28,31 @@ class IdolPlacement(selection:ShrineSelection) {
     val left=.5f-width/2
     val top=bottom-height
     private fun map(point:TemplePoint)=TemplePoint(left+point.x*width,top+point.y*height)
-    // Landmarks measured on the alpha>=24 cropped source image, not its frame center.
+    // Landmarks measured on each alpha>=24 cropped idol (sitting deities keep compact foot-level aasans; standing deities rest directly on the temple surface).
     private val foreheads=when(id) {
-        "original" -> listOf(TemplePoint(.320f,.215f),TemplePoint(.710f,.218f))
-        "ganesh_hanuman" -> listOf(TemplePoint(.272f,.218f),TemplePoint(.765f,.205f))
-        "radha_krishna" -> listOf(TemplePoint(.330f,.222f),TemplePoint(.650f,.198f))
-        "shiva" -> listOf(TemplePoint(.500f,.210f))
-        "lakshmi" -> listOf(TemplePoint(.500f,.205f))
-        "durga" -> listOf(TemplePoint(.500f,.180f))
-        "ram_darbar" -> listOf(TemplePoint(.505f,.175f))
-        "hanuman" -> listOf(TemplePoint(.500f,.212f))
-        "shanidev" -> listOf(TemplePoint(.500f,.190f))
-        else -> listOf(TemplePoint(.505f,.175f))
+        "original" -> listOf(TemplePoint(.304f,.234f),TemplePoint(.715f,.246f))
+        "ganesh_hanuman" -> listOf(TemplePoint(.268f,.256f),TemplePoint(.768f,.241f))
+        "radha_krishna" -> listOf(TemplePoint(.342f,.248f),TemplePoint(.660f,.214f))
+        "shiva" -> listOf(TemplePoint(.488f,.233f))
+        "lakshmi" -> listOf(TemplePoint(.500f,.233f))
+        "durga" -> listOf(TemplePoint(.504f,.210f))
+        "ram_darbar" -> listOf(TemplePoint(.505f,.210f))
+        "hanuman" -> listOf(TemplePoint(.502f,.253f))
+        "shanidev" -> listOf(TemplePoint(.504f,.225f))
+        else -> listOf(TemplePoint(.505f,.210f))
     }
     val heads=foreheads.map(::map)
     val crowns=foreheads.mapIndexed {index,p -> map(p.copy(y=when(id) {
-        "original" -> if(index==0) .028f else .052f
-        "ganesh_hanuman" -> if(index==0) .028f else .038f
-        "radha_krishna" -> if(index==0) .115f else .055f
-        "shiva" -> .028f
-        "lakshmi" -> .028f
-        "durga" -> .028f
-        "ram_darbar" -> .028f
-        "hanuman" -> .028f
-        "shanidev" -> .028f
-        else -> .028f
+        "original" -> if(index==0) .030f else .074f
+        "ganesh_hanuman" -> if(index==0) .033f else .045f
+        "radha_krishna" -> if(index==0) .140f else .042f
+        "shiva" -> .031f
+        "lakshmi" -> .030f
+        "durga" -> .026f
+        "ram_darbar" -> .026f
+        "hanuman" -> .033f
+        "shanidev" -> .031f
+        else -> .026f
     }))}
     fun bathSource(deity:Int)=crowns[deity].let {TemplePoint(it.x,it.y-.080f)}
     fun aartiPosition(progress:Float):TemplePoint {

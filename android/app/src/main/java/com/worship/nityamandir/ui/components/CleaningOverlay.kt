@@ -24,16 +24,14 @@ import com.worship.nityamandir.ui.theme.*
 
 @Composable
 fun CleaningOverlay(
-    dustLevel: Float,
     flowerWitherFactor: Float,
     onCompleteCleaning: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var flowersCollected by remember { mutableStateOf(false) }
-    var choukiWiped by remember { mutableStateOf(false) }
     var diyaWashed by remember { mutableStateOf(false) }
 
-    val allCleaned = flowersCollected && choukiWiped && diyaWashed
+    val allCleaned = flowersCollected && diyaWashed
 
     Card(
         modifier = modifier
@@ -60,7 +58,7 @@ fun CleaningOverlay(
                     tint = SacredGold
                 )
                 Text(
-                    text = "मंदिर शुद्धि एवं सवेरे की सफाई",
+                    text = "मंदिर शुद्धि एवं निर्माल्य विसर्जन",
                     color = SacredGold,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold
@@ -68,7 +66,7 @@ fun CleaningOverlay(
             }
 
             Text(
-                text = "कल के फूल निर्माल्य हो चुके हैं एवं मंदिर में धूल की परत आ गई है।\n(धूल स्तर: ${(dustLevel * 100).toInt()}% • निर्माल्य: ${(flowerWitherFactor * 100).toInt()}%)",
+                text = "चढ़ाए हुए फूल निर्माल्य हो चुके हैं।\n(निर्माल्य स्तर: ${(flowerWitherFactor * 100).toInt()}%)",
                 color = SacredTextSecondary,
                 fontSize = 12.sp,
                 textAlign = TextAlign.Center
@@ -77,23 +75,15 @@ fun CleaningOverlay(
             // Step 1: Nirmalya Collection
             CleanTaskRow(
                 title = "1. निर्माल्य संग्रह (Nirmalya Collection)",
-                subtitle = "बासी पुष्पों को उठाकर पवित्र निर्माल्य पात्र में रखें",
+                subtitle = "मुरझाए पुष्पों को उठाकर पवित्र निर्माल्य पात्र में रखें",
                 isDone = flowersCollected,
                 onClick = { flowersCollected = true }
             )
 
-            // Step 2: Wiping the Chouki
+            // Step 2: Washing the Diya
             CleanTaskRow(
-                title = "2. चौकी मार्जन (Wiping Altar)",
-                subtitle = "गीले स्वच्छ वस्त्र से मंदिर की चौकी की धूल पोंछें",
-                isDone = choukiWiped,
-                onClick = { choukiWiped = true }
-            )
-
-            // Step 3: Washing the Diya
-            CleanTaskRow(
-                title = "3. दीपक प्रक्षालन (Washing Diya)",
-                subtitle = "दीपक को धोकर स्वच्छ करें व नवीन बाती लगाएं",
+                title = "2. दीपक प्रक्षालन (Preparing Diya)",
+                subtitle = "दीपक को स्वच्छ कर नवीन बाती लगाएं",
                 isDone = diyaWashed,
                 onClick = { diyaWashed = true }
             )
@@ -111,7 +101,7 @@ fun CleaningOverlay(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    text = if (allCleaned) "शुद्धिकरण पूर्ण • अब पूजा आरंभ करें" else "तीनों चरण पूर्ण करें",
+                    text = if (allCleaned) "शुद्धिकरण पूर्ण • अब पूजा आरंभ करें" else "दोनों चरण पूर्ण करें",
                     color = Color.White,
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp

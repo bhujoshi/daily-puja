@@ -38,12 +38,15 @@ object TempleSceneLayout {
     const val AARTI_WIDTH = .15f * AARTI_SCALE
     const val AARTI_HEIGHT = .135f * AARTI_SCALE
     val oil = TemplePoint(.505f,.665f)
-    val incense = TemplePoint(.325f,.875f)
-    const val INCENSE_WIDTH = .096f
-    const val BELL_DISPLAY_WIDTH = .090f
-    const val STANDING_LAMP_WIDTH = .098f
-    val waterLota = TemplePoint(.638f,.902f)
-    const val WATER_LOTA_WIDTH = .094f
+    val incense = TemplePoint(.308f,.896f)
+    const val INCENSE_WIDTH = .088f
+    const val BELL_DISPLAY_WIDTH = .086f
+    const val STANDING_LAMP_WIDTH = .090f
+    // Harmonized symmetric altar floor row: Dhoop (.308) · Lota (.500) · Main Diya (.692) on y = .896.
+    val waterLota = TemplePoint(.500f,.896f)
+    // Graceful shifted resting slot between center offered prasad (.500) and main diya (.692).
+    val waterLotaWithCenterOccupied = TemplePoint(.598f,.896f)
+    const val WATER_LOTA_WIDTH = .084f
     const val WATER_LOTA_POUR_WIDTH = .115f
     const val WATER_LOTA_DEFAULT_ASPECT = 512f / 390f
     const val WATER_LOTA_PIVOT_X = .30f
@@ -86,7 +89,7 @@ object TempleSceneLayout {
     fun aartiWick(lamp: TemplePoint): TemplePoint {
         return TemplePoint(lamp.x, lamp.y - .090f)
     }
-    val aartiRest = TemplePoint(.765f,1.01f)
+    val aartiRest = TemplePoint(.755f,1.01f)
     fun feet(deity: Int, petal: Int = 0) = TemplePoint((if(deity==0) .405f else .604f)+(petal-2f)*.015f,.689f)
     fun plateFlower(index: Int): TemplePoint {
         // Non-overlapping floral crescent along the lower-left betel-leaf well of the Puja Thali,

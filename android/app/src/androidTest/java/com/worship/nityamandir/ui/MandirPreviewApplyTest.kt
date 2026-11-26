@@ -213,38 +213,46 @@ class MandirPreviewApplyTest {
         compose.mainClock.autoAdvance = true
     }
 
-    @Test fun agedTempleShowsCleanPromptAndTappingTempleOrButtonUnlocksAllMandirItems() {
+    @Test fun agedTempleWithWitheredFlowersClearsOnTapAndUnlocksAllMandirItems() {
         scenario!!.close()
         val staleMs = System.currentTimeMillis() - 48L * 3_600_000L
+        val savedFlowers = com.worship.nityamandir.engine.OfferedFlowerStorage.encode(
+            listOf(
+                com.worship.nityamandir.engine.FlowerOffering(0, 0, com.worship.nityamandir.engine.TemplePoint(0.40f, 0.69f), 15f, com.worship.nityamandir.data.FlowerAssets.ROSE),
+                com.worship.nityamandir.engine.FlowerOffering(9, 1, com.worship.nityamandir.engine.TemplePoint(0.61f, 0.69f), 45f, com.worship.nityamandir.data.FlowerAssets.HIBISCUS_RED)
+            )
+        )
         context.getSharedPreferences("worship", Context.MODE_PRIVATE).edit().clear()
             .putBoolean("hindi", false)
             .putBoolean("auto_daily_temple_enabled", false)
             .putLong("last", staleMs)
             .putLong("clean", staleMs)
+            .putString(com.worship.nityamandir.engine.OfferedFlowerStorage.PREFS_KEY, savedFlowers)
             .commit()
         scenario = ActivityScenario.launch(MainActivity::class.java)
 
         compose.waitUntil(10_000) {
-            runCatching { compose.onNodeWithTag("cleaning-prompt-pill").assertIsDisplayed() }.isSuccess
+            runCatching { compose.onNodeWithTag("altar-item-lamp").assertIsNotEnabled() }.isSuccess
         }
-        captureLayout("aged-cleaning-prompt")
+        assertNoOverlayText()
+        captureLayout("aged-withered-flowers")
 
-        // Tapping directly on the altar item area while aged also starts the clean sweep cleanly.
+        // Tapping directly on the temple clears weathered flowers and reveals fresh mixed plate offerings.
         compose.onNodeWithTag("altar-item-bell").performTouchInput { click(center) }
         compose.waitUntil(10_000) {
-            runCatching { compose.onNodeWithTag("cleaning-prompt-pill").assertDoesNotExist() }.isSuccess
+            runCatching { compose.onNodeWithTag("altar-item-lamp").assertIsEnabled() }.isSuccess
         }
         openTemple()
 
-        // Re-age via drawer test toggle and verify the clean button also unlocks every mandir item.
+        // Re-age via drawer test toggle and verify tapping clears weathered flowers and unlocks every mandir item.
         compose.onNodeWithContentDescription("Temple options").performClick()
         compose.onNodeWithText("Pass a day (test)").performScrollTo().performClick()
         compose.waitUntil(10_000) {
-            runCatching { compose.onNodeWithTag("cleaning-prompt-pill").assertIsDisplayed() }.isSuccess
+            runCatching { compose.onNodeWithTag("altar-item-lamp").assertIsNotEnabled() }.isSuccess
         }
-        compose.onNodeWithText("Tap to clean temple").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("altar-item-bell").performTouchInput { click(center) }
         compose.waitUntil(10_000) {
-            runCatching { compose.onNodeWithTag("cleaning-prompt-pill").assertDoesNotExist() }.isSuccess
+            runCatching { compose.onNodeWithTag("altar-item-lamp").assertIsEnabled() }.isSuccess
         }
         openTemple()
         listOf(
@@ -403,11 +411,11 @@ class MandirPreviewApplyTest {
         compose.onNodeWithContentDescription("Temple options").performClick()
         compose.onNodeWithText("Pass a day (test)").performScrollTo().performClick()
         compose.waitUntil(10_000) {
-            runCatching { compose.onNodeWithTag("cleaning-prompt-pill").assertIsDisplayed() }.isSuccess
+            runCatching { compose.onNodeWithTag("altar-item-lamp").assertIsNotEnabled() }.isSuccess
         }
-        compose.onNodeWithText("Tap to clean temple").performClick()
+        compose.onNodeWithTag("altar-item-bell").performTouchInput { click(center) }
         compose.waitUntil(10_000) {
-            runCatching { compose.onNodeWithTag("cleaning-prompt-pill").assertDoesNotExist() }.isSuccess
+            runCatching { compose.onNodeWithTag("altar-item-lamp").assertIsEnabled() }.isSuccess
         }
         compose.onNodeWithTag("altar-item-lamp")
             .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription))
